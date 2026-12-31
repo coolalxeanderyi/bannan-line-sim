@@ -1,5 +1,6 @@
 // 車站細部設備：電扶梯、樓梯、逃生門、消防、標示、天花設備、穿堂層閘門與出口通道
 import * as THREE from 'three';
+import { Lift } from './lift.js';
 import { box, canvasTex, fit, badge, roundRect, FONT, EN, Batch } from './kit.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, TRANSFERS } from './data.js';
 
@@ -43,7 +44,7 @@ export const dec = {
   info: () => decal('info', 2.6, .3, 200, (c, w, h) => { c.fillStyle = '#0a5fb4'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; center(c); c.font = `bold 34px ${FONT}`; c.fillText('ⓘ 詢問處　Information', w / 2, h / 2); }, { glow: 1 }),
   locker: () => decal('locker', 3, 1.9, 130, (c, w, h) => { c.fillStyle = '#e4e2da'; c.fillRect(0, 0, w, h); c.fillStyle = '#e08a1e'; c.fillRect(0, 0, w, 34); c.fillStyle = '#fff'; center(c); c.font = `bold 23px ${FONT}`; c.fillText('置物櫃 Lockers', w / 2, 18); for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { c.strokeStyle = '#77736a'; c.lineWidth = 3; c.strokeRect(6 + i * 48, 42 + j * 50, 42, 44); c.fillStyle = (i * 7 + j * 3) % 5 ? '#39b96a' : '#d23b30'; c.fillRect(36 + i * 48, 50 + j * 50, 6, 6); c.fillStyle = '#555'; c.font = `12px ${EN}`; c.fillText(i * 4 + j + 1, 20 + i * 48, 56 + j * 50); } }),
   vent: () => decal('vent', 1.1, .4, 200, (c, w, h) => { c.fillStyle = '#c7cacb'; c.fillRect(0, 0, w, h); c.fillStyle = '#26292b'; for (let i = 0; i < 6; i++) c.fillRect(10, 8 + i * 12, w - 20, 7); }),
-  lift: () => decal('lift', 2, .32, 240, (c, w, h) => { c.fillStyle = '#0a5fb4'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; center(c); c.font = `bold 38px ${FONT}`; c.fillText('電梯', w * .33, h / 2); c.font = `bold 26px ${EN}`; c.fillText('Elevator', w * .67, h / 2); }, { glow: 1 }),
+  lift: () => decal('lift', 1.25, .32, 240, (c, w, h) => { c.fillStyle = '#0a5fb4'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; center(c); c.font = `bold 38px ${FONT}`; c.fillText('電梯', w * .33, h / 2); c.font = `bold 26px ${EN}`; c.fillText('Elevator', w * .67, h / 2); }, { glow: 1 }),
   escGo: () => decal('escGo', .2, .2, 300, (c, w) => { c.fillStyle = '#0c7a3c'; c.fillRect(0, 0, w, w); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(w * .5, w * .15); c.lineTo(w * .82, w * .5); c.lineTo(w * .6, w * .5); c.lineTo(w * .6, w * .85); c.lineTo(w * .4, w * .85); c.lineTo(w * .4, w * .5); c.lineTo(w * .18, w * .5); c.fill(); }, { glow: 1 }),
   escStop: () => decal('escStop', .2, .2, 300, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); c.fillStyle = '#c4231b'; c.beginPath(); c.arc(w / 2, w / 2, w * .42, 0, 7); c.fill(); c.fillStyle = '#fff'; c.fillRect(w * .22, w * .42, w * .56, w * .16); }, { glow: 1 }),
   wc: () => decal('wc', 1.6, .34, 240, (c, w, h) => { c.fillStyle = '#0a5fb4'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; center(c); c.font = `bold 38px ${FONT}`; c.fillText('廁所', w * .3, h / 2); c.font = `bold 26px ${EN}`; c.fillText('Restroom', w * .68, h / 2); }, { glow: 1 }),
@@ -52,9 +53,10 @@ export const dec = {
   escSafe: () => decal('escSafe', .5, .36, 340, (c, w, h) => { c.fillStyle = '#f5c51d'; c.fillRect(0, 0, w, h); c.fillStyle = '#181818'; center(c); c.font = `bold 26px ${FONT}`; c.fillText('緊握扶手', w / 2, 34); c.fillText('站穩踏階', w / 2, 66); c.font = `bold 13px ${EN}`; c.fillText('Hold the handrail', w / 2, 100); }),
 };
 // 電扶梯扶手：上下平段加斜段，端部圓弧
-function railGeo(up) {
-  const run = RUN, rise = CY - FY, p = [[-.75, .25], [-.98, .4], [-1.06, .62], [-.98, .84], [-.75, .98], [.1, .98], [run + .1, rise + .98], [run + .75, rise + .98], [run + .98, rise + .84], [run + 1.06, rise + .62], [run + .98, rise + .4], [run + .75, rise + .25]];
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'catmullrom', .12), 60, .042, 7, false);
+function railGeo() {
+  const run = RUN, rise = CY - FY, P = [], arc = (u, y, d) => { for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + Math.PI * k / 10; P.push([u + d * Math.cos(a) * .365, y + .615 + Math.sin(a) * .365]); } }, sm = u => { const h = v => v < -.4 ? 0 : v > .4 ? v : (v + .4) ** 2 / 1.6; return (h(u) - h(u - run)) / run * rise; };
+  arc(-.75, 0, -1); for (let u = -.6; u <= run + .65; u += .15) P.push([u, sm(u) + .98]); const n = P.length; arc(run + .75, rise, 1); P.push(...P.splice(n).reverse());
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'centripetal'), 130, .04, 8, false);
 }
 // 列車進站或車門關閉中時閃紅燈
 export function blinkWarn(st, dt) { st.wt = ((st.wt || 0) + dt) % 1; for (const d of [-1, 1]) st.warn?.[d].color.set(st.alert?.[d] && st.wt < .5 ? '#ff2a1e' : '#4a1512'); }
@@ -62,15 +64,6 @@ export function moveEscalators(st, dt) {
   const e = st.esc; if (!e) return; e.t = (e.t + dt * .5 / .4) % 1; const rise = CY - FY; let i = 0;
   for (const { q, zf, x, k: dir } of e.list) for (let k = 0; k < e.n; k++) { const u = (dir > 0 ? k + e.t : k + 1 - e.t) * .4 - .6; D.position.set(x, FY + Math.min(rise, Math.max(0, u / RUN * rise)) - .14, zf + q * u); D.rotation.set(0, q > 0 ? 0 : Math.PI, 0); D.scale.setScalar(u > RUN + .6 ? 0 : 1); D.updateMatrix(); e.a.setMatrixAt(i, D.matrix); e.b.setMatrixAt(i++, D.matrix); }
   e.a.instanceMatrix.needsUpdate = e.b.instanceMatrix.needsUpdate = true;
-}
-// 電梯：y 為車廂地板高度，lv 為停靠樓層，door 0–1；call 由 main.js 設定
-export function moveLift(st, dt) {
-  const f = st.lift; if (!f) return; const ty = f.to === 'platform' ? FY : CY;
-  if (f.lv !== f.to) { if (f.door > 0) f.door = Math.max(0, f.door - dt / 1.6); else { const d = ty - f.y, v = Math.min(1, .25 + Math.min(Math.abs(d), Math.abs(CY - FY) - Math.abs(d)) * 1.2); f.y += Math.sign(d) * Math.min(Math.abs(d), v * dt); if (Math.abs(f.y - ty) < .002) { f.y = ty; f.lv = f.to; f.ding = true; } } }
-  else f.door = Math.max(0, Math.min(1, f.door + (f.open ? dt : -dt) / 1.6));
-  f.cab.position.y = f.y; const e = f.door * f.door * (3 - 2 * f.door); let i = 0;
-  for (const lv of [FY, CY]) for (const q of [-1, 1]) for (const s of [-1, 1]) { const o = (lv === FY) === (f.lv === 'platform') ? e : 0; D.position.set(s * (.27 + o * .5), lv + 1.05, st.S.lay.lift + q * .97); D.rotation.set(0, 0, 0); D.scale.setScalar(1); D.updateMatrix(); f.leaf.setMatrixAt(i++, D.matrix); }
-  f.leaf.instanceMatrix.needsUpdate = true;
 }
 const stepGeo = Object.assign(box(.92, .28, .4), { shared: true }), edgeGeo = (() => { const b = [box(.92, .012, .035), box(.035, .012, .4), box(.035, .012, .4)]; b[0].translate(0, .142, -.18); b[1].translate(-.44, .142, 0); b[2].translate(.44, .142, 0); const B = new Batch(); b.forEach(g => B.add('x', g)); const m = B.build().children[0].geometry; m.shared = true; return m; })();
 
@@ -96,7 +89,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
       for (const e of [-.55, .55]) {
         const x = lx + e, r = railGeo(); if (q < 0) r.rotateY(Math.PI); p.add(M.rubber, r, x, FY, zf);
         b.box(M.escal, .1, .42, len, x, yc + .12, zc, -q * ang); b.box(M.psdGlass, .02, .52, len, x, yc + .62, zc, -q * ang); b.box(M.pole, .05, .035, len, x, yc + .36, zc, -q * ang);
-        for (const [y, u] of [[FY, -.4], [CY, run + .4]]) { b.box(M.escal, .1, .36, .9, x, y + .18, at(u)); b.box(M.psdGlass, .02, .55, .8, x, y + .62, at(u)); }
+        for (const [y, u] of [[FY, -.4], [CY, run + .4]]) { b.box(M.escal, .1, .36, .9, x, y + .18, at(u)); b.box(M.psdGlass, .02, .6, .7, x, y + .64, at(u)); const N = new THREE.CircleGeometry(.33, 14, -Math.PI / 2, Math.PI); N.rotateY((u < 0 ? 1 : -1) * q * Math.PI / 2); b.add(M.psdGlass, N, x, y + .615, at(u + Math.sign(u) * .35)); }
       }
       for (const [y, u, v, ok] of [[FY, -1.1, -.58, kind > 0], [CY, run + 1.1, run + .58, kind < 0]]) { b.box(M.steel, 1, .02, 1.1, lx, y + .012, at(u)); b.box(M.yellow, .95, .008, .06, lx, y + .026, at(v)); b.box(ok ? M.green : M.red, .12, .06, .05, lx - .55, y + .33, at(u < 0 ? -.86 : run + .86)); put(ok ? 'escGo' : 'escStop', lx - .55, y + .6, at(u < 0 ? -.9 : run + .9), (u < 0) === (q > 0) ? Math.PI : 0); }
       const sx = lx + .72 * Math.sign(lx); put('escSafe', sx, FY + 1.15, at(-1.12), q > 0 ? Math.PI : 0); b.box(M.steel, .03, 1, .03, sx, FY + .5, at(-1.09));
@@ -131,12 +124,9 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     if (k % 4 === 1 || k % 4 === 3) { const ze = Z + q * .72; p.box(M.ext, .5, .24, .28, 0, FY + .12, ze); put('extLabel', 0, FY + .13, ze + .145, 0); put('extLabel', 0, FY + .13, ze - .145, Math.PI); for (const e of [-.12, .12]) { p.cyl(M.ext, .075, .42, e, FY + .43, ze, 0, 0, 0, 14); p.cyl(M.sticker, .077, .14, e, FY + .42, ze, 0, 0, 0, 14); p.cyl(M.dark, .03, .09, e, FY + .68, ze, 0, 0, 0, 8); p.box(M.dark, .03, .03, .15, e, FY + .73, ze + .03); } block('platform', 0, ze, .6, .5); }
     if (clearP(Y, z + 4.5, 3.6) && z < 62) { const zb = Z + q * 4.5; for (const e of [-1, 1]) { for (let s = 0; s < 4; s++) { const zz = zb - .84 + s * .56; p.box(M.pole, .4, .025, .5, e * .32, FY + .45, zz); p.box(M.pole, .025, .36, .5, e * .1, FY + .68, zz, 0, 0, e * .16); if (s) p.box(M.escal, .36, .02, .03, e * .32, FY + .66, zz - .28); if (s) p.box(M.escal, .02, .2, .03, e * .48, FY + .56, zz - .28); } b.box(M.dark, .06, .05, 2.2, e * .3, FY + .41, zb); for (const f of [-.8, .8]) { p.box(M.escal, .07, .4, .07, e * .3, FY + .2, zb + f); p.box(M.escal, .42, .03, .1, e * .3, FY + .015, zb + f); } } block('platform', 0, zb, 1.3, 2.5); }
   }
-  // ── 電梯：玻璃梯井、可升降車廂、各層門 ──
-  const lz = Y.lift, eh = rise + 2.6; for (const e of [-1, 1]) b.box(M.psdGlass, .03, eh, 1.9, e * .98, FY + eh / 2, lz);
-  for (const lv of [FY, CY]) { for (const q of [-1, 1]) { b.box(M.psdGlass, 1.9, (lv === FY ? rise : 2.6) - 2.45, .03, 0, lv + 2.45 + ((lv === FY ? rise : 2.6) - 2.45) / 2, lz + q * .98); p.box(M.cap, 2.08, .34, .1, 0, lv + 2.28, lz + q * 1); put('lift', 0, lv + 2.28, lz + q * 1.06, q > 0 ? 0 : Math.PI); b.box(M.steel, .16, .5, .05, 1.12, lv + 1.1, lz + q * 1.0); for (const y of [1.18, 1.04]) b.cyl(M.warm, .03, .03, 1.12, lv + y, lz + q * 1.035, Math.PI / 2); b.box(M.tactile, 1.2, .008, .45, 0, lv + .004, lz + q * 1.6); } for (const e of [-1, 1]) p.box(M.cap, .1, .34, 2.08, e * 1, lv + 2.28, lz); }
-  for (const e of [-1, 1]) for (const q of [-1, 1]) p.box(M.cap, .13, eh, .13, e * .97, FY + eh / 2, lz + q * .97);
-  { const c = new Batch(), cab = c.box(M.dark, 1.76, .06, 1.76, 0, -.02, 0).box(M.steel, 1.76, .06, 1.76, 0, 2.3, 0).box(M.lamp, 1.1, .03, 1.1, 0, 2.26, 0).box(M.pole, .05, .05, 1.6, -.82, .95, 0).box(M.pole, .05, .05, 1.6, .82, .95, 0).box(M.steel, .04, .7, 1.7, -.86, .4, 0).box(M.steel, .04, .7, 1.7, .86, .4, 0).box(M.black, .03, .5, .22, .85, 1.2, -.55).build(); cab.position.set(0, FY, lz); g.add(cab);
-    const leaf = new THREE.InstancedMesh(box(.54, 2.1, .04), M.leaf, 8); leaf.frustumCulled = false; g.add(leaf); st.lift = { cab, leaf, y: FY, lv: 'platform', to: 'platform', door: 0, open: false }; moveLift(st, 0); }
+  // ── 電梯 ──
+  const lz = Y.lift, lq = Y.liftQ; st.lift = new Lift(M, b, p, g, { x: 0, z: lz, q: lq, stops: [{ k: 'platform', y: FY, name: '月台', top: 4.39 }, { k: 'concourse', y: CY, name: '大廳', top: 8.95 }] });
+  for (const y of [FY, CY]) put('lift', -.3 * lq, y + 2.31, lz + lq * 1.066, lq > 0 ? 0 : Math.PI);
 
   // ── 月台門：感測燈、方向貼、路線圖 ──
   for (const d of [-1, 1]) for (let k = 0; k <= 24; k++) { const z = -70.5 + k * 5.875; if (k % 2 && k < 24) put('psdMap', d * (PX - .2), FY + (full ? 1.5 : .98), z, -d * Math.PI / 2); if (k < 24 && k % 4 === 1) put('priority', d * (PX - 2.35), FY + .008, z + 2.94, -d * Math.PI / 2, -Math.PI / 2); if (k % 6 === 3) put('liftFloor', d * (PX - 1.5), FY + .008, z, k < 12 ? Math.PI / 2 : -Math.PI / 2, -Math.PI / 2); }

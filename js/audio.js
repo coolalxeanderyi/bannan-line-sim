@@ -30,14 +30,12 @@ export class Sfx {
   closing() { for (let i = 0; i < 6; i++) this.tone(1480, i * .36, .2, .09, 'square'); }
   doorMove() { if (!this.ctx) return; const g = this.wind.g.gain, t = this.ctx.currentTime; for (let i = 0; i < 9; i++) this.tone(150 + i * 5, i * .16, .17, .025, 'sawtooth'); this.thud(.16, 70, 1.55); }
   gate(exit) { this.tone(1850, 0, .11, .14, 'square'); if (exit) this.tone(1850, .15, .11, .14, 'square'); }
-  chime() { [[784, 0], [988, .22], [1175, .44], [1568, .66]].forEach(([f, t]) => this.tone(f, t, .7, .1)); }
-  arrive() { [[659, 0], [784, .3], [988, .6], [784, .9], [1047, 1.2]].forEach(([f, t]) => this.tone(f, t, .8, .07)); }
   buzz() { this.tone(220, 0, .35, .12, 'square'); }
   notch() { this.tone(900, 0, .03, .05, 'square'); }
 }
 
 // ── 廣播 ────────────────────────────────────────────────
-// 每則廣播有一個代號，例如 next_BL12。audio/manifest.json 有對應音檔就播音檔，否則用語音合成。
+// 每則廣播有一個代號，例如 next_BL12。audio/manifest.json 只播放錄音：沒有對應音檔的廣播不出聲也不顯示字幕，不使用語音合成。
 const other = s => s.transfers.map(k => TRANSFERS[k]);
 export function script(kind, i, dir) {
   const s = STATIONS[i], T = terminal(dir), o = other(s), last = T.i === i, l = [];
@@ -45,7 +43,7 @@ export function script(kind, i, dir) {
   else if (kind === 'arrive') { // 句型依實際錄音：站名與轉乘，國語後接英語，最後報開門側
     l.push(['zh-TW', `${last ? '終點站，' : ''}${s.zh}${o.length ? `，轉乘${o.map(x => x.zh).join('、')}，請在本站換車` : ''}。`]);
     l.push(['en-US', `${s.en}${last ? ', Terminal Station' : ''}.${o.length ? ` Transfer station for the ${o.map(x => x.en).join(', ').replace(/, ([^,]*)$/, ', and $1')}.` : ''}`], ['zh-TW', '左側開門。']);
-  } else if (kind === 'platform') l.push(['zh-TW', `往${T.zh}的列車即將進站，請勿跨越黃線。`], ['en-US', `The train to ${T.en} is approaching. Please stand behind the yellow line.`]);
+  } else if (kind === 'spread') l.push(['zh-TW', '您好，請分散位置候車，遵守先下後上的乘車秩序。'], ['en-US', 'Please spread out along the platform to wait for the train. Let alighting passengers off first.']);
   else if (kind === 'closing') l.push(['zh-TW', '車門即將關閉。'], ['en-US', 'Doors closing.']);
   else if (kind === 'psa_1') l.push(['zh-TW', '您好，請發揮愛心，將座位優先禮讓給需要的旅客，謝謝。'], ['en-US', 'Please give your seat to those in need.']);
   else if (kind === 'psa_2') l.push(['zh-TW', '您好，在車站及列車上請勿吸菸、飲食、嚼食口香糖或檳榔，謝謝。'], ['en-US', 'Please do not smoke, eat, drink, chew gum or betel nut in the Taipei Metro system. Thank you.']);
@@ -55,33 +53,27 @@ export function script(kind, i, dir) {
   return l;
 }
 export class Announcer {
-  constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, sfxNames: {}, queue: [], busy: false, tts: true, vol: 1 }); }
-  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; } } catch { /* 沒有音檔時使用語音合成 */ } }
+  constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, sfxNames: {}, queue: [], busy: false, vol: 1 }); }
+  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; } } catch { /* 沒有清單就不播廣播 */ } }
   has(kind, i, dir) { const c = STATIONS[i].code, d = dir > 0 ? 'E' : 'W', f = this.files; return f[`${kind}_${c}_${d}`] || f[`${kind}_${c}`] || f[`${kind}_${d}`] || f[kind]; }
   say(kind, i, dir) {
-    const file = this.has(kind, i, dir);
-    if (kind === 'arrive' && this.current?.startsWith('psa')) this.stop();
+    const file = this.has(kind, i, dir); if (!file) return;
+    if (kind === 'arrive' && /^(psa|spread)/.test(this.current)) this.stop();
     if (this.queue.length > 1) this.queue.shift();
     this.queue.push({ kind, lines: script(kind, i, dir), file }); if (!this.busy) this.next();
   }
-  stop() { this.queue = []; this.token = {}; this.el?.pause(); window.speechSynthesis?.cancel(); this.busy = false; this.current = null; this.onCaption(''); }
+  stop() { this.queue = []; this.token = {}; this.el?.pause(); this.busy = false; this.current = null; this.onCaption(''); }
   async next() {
     const q = this.queue.shift(); if (!q) { this.busy = false; this.current = null; this.onCaption(''); return; }
-    this.busy = true; this.current = q.kind; const tk = this.token = {}, wait = ms => new Promise(r => setTimeout(r, ms));
-    if (q.file) {
-      this.onCaption(q.lines.map(x => x[1]).join('　'));
-      for (const f of [].concat(q.file)) { if (this.token !== tk) return; await new Promise(r => { const a = this.el = new Audio('audio/' + f); a.volume = this.vol; a.onended = a.onerror = r; a.play().catch(r); }); }
-    } else {
-      if (q.kind === 'next') { this.sfx.chime(); await wait(1300); } else if (q.kind === 'platform') { this.sfx.arrive(); await wait(1900); }
-      for (const [lang, text] of q.lines) { if (this.token !== tk) return; this.onCaption(text); await this.speak(lang, text, wait); }
-    }
+    this.busy = true; this.current = q.kind; const tk = this.token = {};
+    this.onCaption(q.lines.map(x => x[1]).join('　'));
+    for (const f of [].concat(q.file)) { if (this.token !== tk) return; await new Promise(r => { const a = this.el = new Audio('audio/' + f); a.volume = this.vol; a.onended = a.onerror = r; a.play().catch(r); }); }
     if (this.token === tk) this.next();
   }
-  async speak(lang, text, wait) {
-    const est = 700 + text.length * (lang[0] === 'z' ? 230 : 70), S = window.speechSynthesis, v = S?.getVoices() || [];
-    const voice = v.find(x => x.lang.replace('_', '-') === lang) || v.find(x => x.lang.startsWith(lang.slice(0, 2)));
-    if (!this.tts || !voice) return wait(est);
-    const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = lang; u.rate = .95; u.volume = this.vol;
-    await Promise.race([new Promise(r => { u.onend = u.onerror = r; S.speak(u); }), wait(est * 2.5 + 2000)]);
+  // 電扶梯旁循環播放的安全提醒：音量隨距離變化，i 為車站、k 為 0–1，其他廣播播放時壓低
+  loop(i, k) {
+    const f = k > .01 && (this.files['esc_' + STATIONS[i].code] || this.files.esc); if (!f) { if (this.lp && !this.lp.paused) this.lp.pause(); return; }
+    if (this.lf !== f) { this.lp?.pause(); this.lp = new Audio('audio/' + f); this.lp.loop = true; this.lf = f; }
+    this.lp.volume = Math.min(1, this.vol * k * (this.busy ? .25 : .75)); if (this.lp.paused) this.lp.play().catch(() => {});
   }
 }

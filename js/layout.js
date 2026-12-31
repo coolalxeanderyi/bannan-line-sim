@@ -44,6 +44,7 @@ for (const s of STATIONS) {
   L.holes = L.stairs.filter((_, i) => !used.has(i)).map(q => ({ a: Math.min(q.zf, q.zh), b: Math.max(q.zf, q.zh), hw: q.hw, st: [q] }));
   for (const [i, j] of r.open || []) { const A = L.stairs[i], B = L.stairs[j]; L.holes.push({ a: Math.min(A.zh, B.zh), b: Math.max(A.zh, B.zh), hw: OPEN, open: true, st: [A, B] }); }
   L.holes.sort((x, y) => x.a - y.a);
+  { const room = d => Math.min(...[...L.stairs.flatMap(k => [k.zf, k.zh]), ...L.holes.flatMap(h => [h.a, h.b]), ...L.gates.map(k => k.z), d * 71].map(z => (z - L.lift) * d).filter(v => v > 0)); L.liftQ = room(1) >= room(-1) ? 1 : -1; } // 電梯門開向較寬敞的一側
   const name = Object.fromEntries([...s.exits.lo, ...s.exits.hi].map(e => [e.no, e.zh])), first = L.stairs[0].zf;
   let side = 1; L.exits = Object.entries(r.ex).map(([no, f]) => { const z = Z(f), end = f < .02 ? 1 : f > .98 ? -1 : 0; return { no, zh: name[no] || '', el: r.el.map(String).includes(no), z, end, f }; }).sort((a, b) => a.f - b.f);
   for (const e of L.exits) if (!e.end) { e.side = side; side *= -1; }

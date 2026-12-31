@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Batch, box, canvasTex, dispose, own, badge, chips, fit, roundRect, FONT, EN, person } from './kit.js';
-import { addDetails, moveEscalators, moveLift, blinkWarn, leafStickers, moveStickers } from './details.js';
+import { addDetails, moveEscalators, blinkWarn, leafStickers, moveStickers } from './details.js';
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, CARS, CAR_LEN, DOOR_Z, terminal, TRANSFERS } from './data.js';
 
@@ -88,10 +88,11 @@ export class Station {
     for (const q of [-1, 1]) b.box(inner, PX * 2 - .5, 3.4, .3, 0, FY + 1.6, q * 72.2);
     // ── 穿堂層開口護欄：樓梯上端留出入口 ──
     const rail = (w, d, x, z) => { b.box(M.psdGlass, w || .04, .95, d || .04, x, CY + .5, z); p.box(M.pole, w || .06, .06, d || .06, x, CY + 1.03, z); b.box(M.white, w || .08, h0, d || .08, x, CY - h0 / 2 + .02, z); };
-    let h0 = .3;
+    const h0 = 1.53; // 樓板與月台天花板之間的側板
     for (const h of Y.holes) {
-      h0 = h.open ? 1.5 : .3; const len = h.b - h.a, zc = (h.a + h.b) / 2;
+      const len = h.b - h.a, zc = (h.a + h.b) / 2;
       for (const e of [-1, 1]) { rail(0, len, e * (h.hw + .07), zc); for (let k = 0; k <= len / 2; k++) p.box(M.pole, .05, 1, .05, e * (h.hw + .07), CY + .5, h.a + k * len / Math.floor(len / 2 + 1)); }
+      for (const e of [-1, 1]) { const n = Math.max(2, Math.round(len / 1.2)), x = e * (h.hw + .026); for (let k = 0; k <= n; k++) b.box(M.frame, .008, 1.36, .012, x, 5.12, h.a + k * len / n); b.box(M.frame, .008, .012, len, x, 5.1, zc); b.box(M.steel, .03, .09, len, x, 4.43, zc); } // 開口側板的板縫與收邊
       for (const [z, q] of [[h.a, -1], [h.b, 1]]) { const st = h.st.find(t => Math.abs(t.zh - z) < .1); if (!st) rail(h.hw * 2, 0, 0, z); else if (h.open) for (const e of [-1, 1]) rail(h.hw - st.hw, 0, e * (h.hw + st.hw) / 2, z); }
     }
     b.box(ceil, WX * 2, .06, END * 2, 0, 8.98, 0);
@@ -168,7 +169,7 @@ export class Station {
     for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(Station.bodies[k], this.M.skin), o = { m, walk: true, lo: Math.max(pa + 3, -66), hi: Math.min(pb - 3, 66), dz: Math.random() < .5 ? 1 : -1, x: (k % 2 ? 1 : -1) * (wide ? 6.3 + Math.random() * 1.2 : 3.4 + Math.random() * 3.6) }; o.z = o.lo + Math.random() * (o.hi - o.lo); m.castShadow = true; m.position.set(o.x, CY, o.z); g.add(m); this.npc.push(o); }
   }
   update(dt, doors) {
-    moveEscalators(this, dt); moveLift(this, dt); blinkWarn(this, dt);
+    moveEscalators(this, dt); this.lift?.update(dt); blinkWarn(this, dt);
     for (const o of this.npc) {
       const p = o.m.position;
       if (o.walk) { o.z += o.dz * dt * 1.1; if (o.z > o.hi) o.dz = -1; else if (o.z < o.lo) o.dz = 1; p.z = o.z; o.m.rotation.y = o.dz > 0 ? Math.PI : 0; p.y = CY + Math.abs(Math.sin(o.z * 4)) * .025; continue; }

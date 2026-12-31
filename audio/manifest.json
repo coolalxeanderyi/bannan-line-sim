@@ -97,11 +97,16 @@
     ],
     "psa_3": "hippo/headphones.mp3",
     "psa_4": "hippo/family.mp3",
-    "psa_5": "hippo/lean_new.mp3"
+    "psa_5": "hippo/lean_new.mp3",
+    "esc": "hippo/esc_r03.mp3",
+    "esc_BL07": "hippo/esc_y16.mp3",
+    "esc_BL14": "hippo/esc_o07.mp3",
+    "esc_BL15": "hippo/esc_br10.mp3",
+    "esc_BL23": "hippo/esc_br24.mp3",
+    "spread": "hippo/spread.mp3"
   },
   "sfx": {
     "open": "door_open.mp3",
-    "close": "door_close.mp3",
-    "alert": "alert.mp3"
+    "close": "door_close.mp3"
   }
 }

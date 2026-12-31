@@ -30,7 +30,7 @@ const r = await p.evaluate(([which, a0, a1]) => {
         for (const l of q.lanes) for (const up of [true, false]) { const from = up ? foot : head, to = up ? head : foot; set(up ? 'platform' : 'concourse', l.x, from); S.look.yaw = Math.atan2(0, -(to - from)); key('KeyW', 1); wait(() => g.level === 'ramp' || !1, 45); 
           if (l.k && l.k !== (up ? 1 : -1)) { key('KeyW', 0); ck(g.level !== 'ramp', `第${k + 1}座逆向電扶梯`); continue; }
           if (l.k) key('KeyW', 0); const done = wait(() => g.level === (up ? 'concourse' : 'platform'), 700); key('KeyW', 0); ck(done, `第${k + 1}座${l.k ? '電扶梯' : '樓梯'}${up ? '上' : '下'}`); if (done) ck(go(l.x, to), `第${k + 1}座出口`); count[l.k ? 'esc' : 'stair']++; } });
-      for (const lv of ['concourse', 'platform']) { const other = lv === 'platform' ? 'concourse' : 'platform'; set(lv, 0, Y.lift + 1.9); const L = S.world.stations.get(i).lift; ck(wait(() => L.lv === lv && L.door === 1), '電梯沒來'); ck(go(0, Y.lift), '進電梯'); ck(g.level === 'lift', '不在電梯內'); ck(wait(() => L.lv === other && L.door === 1), '電梯沒到'); ck(go(0, Y.lift - 1.9) && g.level === other, '出電梯'); count.lift++; }
+      for (const lv of ['concourse', 'platform']) { const other = lv === 'platform' ? 'concourse' : 'platform'; set(lv, 0, Y.lift + Y.liftQ * 1.9); const L = S.world.stations.get(i).lift; ck(wait(() => L.lv === lv && L.door === 1), '電梯沒來'); ck(go(0, Y.lift), '進電梯'); ck(g.level === 'lift', '不在電梯內'); ck(wait(() => L.lv === other && L.door === 1), '電梯沒到'); ck(go(0, Y.lift + Y.liftQ * 1.9) && g.level === other, '出電梯'); count.lift++; }
     }
     return { bad, count };
   }

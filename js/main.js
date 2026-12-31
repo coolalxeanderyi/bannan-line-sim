@@ -38,7 +38,7 @@ function onTrain(e, t) {
   if (e === 'next') { t.lead = STATIONS[t.target].transfers.length ? 680 : 430; if (mine) { if (ann.has('next', t.target, t.dir)) ann.say('next', t.target, t.dir); else if (t.dist > 1050 && Math.random() < .6) ann.say('psa_' + (1 + (G.psa = ((G.psa ?? Math.random() * 5 | 0) + 1) % 5)), t.target, t.dir); } }
   if (e === 'approach') {
     if (mine) { ann.say('arrive', t.target, t.dir); if (G.mode === 'ride' && t.target > 0 && t.target < STATIONS.length - 1 && !G.trains.some(x => x.dir !== t.dir)) { const o = addTrain(-t.dir, t.target); o.placeAtStation(); o.timer = 6; o.dwell = 30; } }
-    else if (here) { sfx.play('alert', .5); ann.say('platform', t.target, t.dir); }
+    else if (here) { if (ann.current === 'spread') ann.stop(); toast(`往 ${terminal(t.dir).zh} 的列車進站`); }
   }
   const near = mine || here;
   if (near && e === 'closing') sfx.play('close') || sfx.closing();
@@ -128,18 +128,25 @@ function movePlayer(dt) {
     // 分軸處理，貼牆時可滑動
     for (const [x, z] of [[n.x, p.z], [null, n.z]]) { const X = x ?? p.x; if (stationMove(X, z)) { if (G.where !== 'station') return; p.x = X; p.z = z; } }
     p.y = G.level === 'platform' ? FY : G.level === 'concourse' ? CY : G.level === 'lift' ? lift().y : FY + (CY - FY) * clamp((p.z - G.stair.zf) * G.stair.q / RUN, 0, 1);
-    liftLogic(dt);
+    liftLogic(dt); stationVoice(dt);
   } else if (G.seat == null) trainMove(dx, dz);
 }
 const lift = () => world.station(G.focus).lift;
 // 電梯：靠近自動叫車，進車廂後自動關門前往另一層（E 可立即出發）
 function liftLogic(dt) {
-  const f = lift(), p = G.p, d = Math.hypot(p.x, p.z - lay().lift);
+  const f = lift(), p = G.p, d = f.near(p.x, p.z);
   if (G.level === 'lift') {
     if (G.liftT > 0 && (G.liftT -= dt) <= 0) f.to = f.lv === 'platform' ? 'concourse' : 'platform';
     f.open = true;
   } else { f.open = d < 3 && G.level === f.lv; if (d < 3 && G.level !== 'ramp' && f.lv === f.to && f.lv !== G.level) f.to = G.level; }
   if (f.ding) { f.ding = false; if (d < 14) { sfx.tone(988, 0, .5, .09); sfx.tone(784, .28, .7, .09); } if (G.level === 'lift') toast(f.lv === 'platform' ? '月台層' : '穿堂層'); }
+}
+// 站內廣播：電扶梯旁的安全提醒，以及到月台後的候車宣導（都是實際錄音）
+function stationVoice(dt) {
+  if (G.where !== 'station') return ann.loop(0, 0); const p = G.p; let d = 99;
+  for (const q of lay().stairs) for (const l of q.lanes) if (l.k) { const u = clamp((p.z - q.zf) * q.q, 0, RUN), y = FY + (CY - FY) * u / RUN; d = Math.min(d, Math.hypot(p.x - l.x, p.z - q.zf - q.q * u, (p.y - y) * 2.5)); }
+  ann.loop(G.focus, clamp(1.15 - d / 9, 0, 1) ** 1.6);
+  if (G.level === 'platform' && G.said !== G.focus && (G.platT = (G.platT || 0) + dt) > 9) { G.said = G.focus; G.platT = 0; if (!ann.busy && !G.trains.some(t => t.target === G.focus)) ann.say('spread', G.focus, 1); }
 }
 let nag = 0; const once = t => { if (performance.now() - nag > 2500) { nag = performance.now(); toast(t); } };
 function stationMove(x, z) {
@@ -148,15 +155,8 @@ function stationMove(x, z) {
     const { stair: q, lane: l } = G, u = (z - q.zf) * q.q; if (Math.abs(x - l.x) > Math.max(.06, l.w / 2 - .22) && Math.abs(x - l.x) > Math.abs(p.x - l.x)) return false;
     if (u < 0) G.level = 'platform'; else if (u > RUN) G.level = 'concourse'; return true;
   }
-  const dz = z - Y.lift, oz = p.z - Y.lift;
-  if (G.level === 'lift') {
-    const f = lift(), out = f.door > .75 && f.lv === f.to && Math.abs(x) < .5; if (Math.abs(x) > .68 || (!out && Math.abs(dz) > .7)) return false;
-    if (Math.abs(dz) > 1.15) G.level = f.lv; return true;
-  }
-  if (Math.abs(x) < 1.25 && Math.abs(dz) < 1.25) { // 電梯口
-    const f = lift(); if (f.lv === G.level && f.lv === f.to && f.door > .75 && Math.abs(x) < .5 && Math.abs(dz) < Math.abs(oz) + 1e-6) { if (Math.abs(dz) < .85) { G.level = 'lift'; G.liftT = 2.2; toast('電梯即將關門，按 E 立即出發'); } return true; }
-    if (Math.abs(x) >= 1.25 || Math.abs(dz) <= Math.abs(oz)) { if (!(Math.abs(p.x) < 1.25 && Math.abs(oz) < 1.25)) return false; }
-  }
+  const f = lift(), w = f.walk(p.x, p.z, x, z, G.level === 'lift', G.level);
+  if (w === false) return false; if (w === 'out') G.level = f.lv; if (w === 'in') { G.level = 'lift'; G.liftT = 2.2; toast('電梯即將關門，按 E 立即出發'); } if (w) return true;
   for (const [lv, a, b, c, e] of world.stations.get(G.focus)?.blocks || []) if (lv === G.level && x > a - .2 && x < b + .2 && z > c - .2 && z < e + .2 && !(p.x > a - .2 && p.x < b + .2 && p.z > c - .2 && p.z < e + .2)) return false;
   // 樓梯與電扶梯：從哪一端進入、對準哪一道
   for (const q of Y.stairs) {
@@ -186,7 +186,7 @@ function stationMove(x, z) {
 function board(t, x, z) {
   const w = stLocal(G.focus).localToWorld(new THREE.Vector3(x, FY, z)), dirWorld = new THREE.Vector3(-Math.sin(look.yaw), 0, -Math.cos(look.yaw)).transformDirection(stLocal(G.focus).matrixWorld);
   let b = 0, best = 1e9; t.model.cars.forEach((c, i) => { const l = c.worldToLocal(w.clone()); if (Math.abs(l.z) < best) { best = Math.abs(l.z); b = i; } });
-  const l = t.model.cars[b].worldToLocal(w.clone()); G.where = 'train'; G.my = t; G.car = b; G.p.set(-1.3, FY, l.z);
+  const l = t.model.cars[b].worldToLocal(w.clone()); G.where = 'train'; ann.loop(0, 0); if (ann.current === 'spread') ann.stop(); G.my = t; G.car = b; G.p.set(-1.3, FY, l.z);
   const q = dirWorld.transformDirection(t.model.cars[b].matrixWorld.clone().invert()); look.yaw = Math.atan2(-q.x, -q.z);
 }
 function alight() {
@@ -213,8 +213,8 @@ function sit() {
 function finishRide() { const a = STATIONS[G.entry], b = STATIONS[G.focus], km = Math.abs(line.stationS[G.entry] - line.stationS[G.focus]) / 1000; showEnd('出站', `<div class="big">NT$ ${fare(km)}</div><p>${a.zh} → ${b.zh}</p><p>里程 ${km.toFixed(1)} 公里　經過 ${Math.abs(b.i - a.i)} 站　用時 ${mmss((performance.now() - G.t0) / 1000)}</p>`); }
 
 // ── 介面 ───────────────────────────────────────────
-function showEnd(t, html) { ann.stop(); G.over = true; $('endTitle').textContent = t; $('endBody').innerHTML = html; $('end').hidden = false; $('hud').hidden = true; document.exitPointerLock?.(); }
-function reset() { if (G) for (const t of [...G.trains]) removeTrain(t); G = null; ann.stop(); keys.clear(); $('end').hidden = $('hud').hidden = true; $('caption').hidden = true; }
+function showEnd(t, html) { ann.stop(); ann.loop(0, 0); G.over = true; $('endTitle').textContent = t; $('endBody').innerHTML = html; $('end').hidden = false; $('hud').hidden = true; document.exitPointerLock?.(); }
+function reset() { ann.loop(0, 0); if (G) for (const t of [...G.trains]) removeTrain(t); G = null; ann.stop(); keys.clear(); $('end').hidden = $('hud').hidden = true; $('caption').hidden = true; }
 export function start(o = {}) {
   Object.assign(opt, o); if (terminal(opt.dir).i === opt.from) opt.dir *= -1;
   reset(); sfx.start(); sfx.load(ann.sfxNames); G = { mode: opt.mode, trains: [], focus: opt.from, my: null }; const s0 = line.stationS[opt.from];
@@ -222,7 +222,7 @@ export function start(o = {}) {
   $('menu').hidden = true; $('hud').hidden = false; document.body.dataset.mode = opt.mode; paused = false; $('pause').hidden = true;
 }
 function toMenu() { reset(); $('menu').hidden = false; $('pause').hidden = true; paused = false; delete document.body.dataset.mode; }
-function setPause(p) { if (!G || G.over) return; paused = p; $('pause').hidden = !p; if (p) { sfx.ctx?.suspend(); window.speechSynthesis?.pause(); if (ann.el && !ann.el.paused && !ann.el.ended) { ann.held = ann.el; ann.el.pause(); } document.exitPointerLock?.(); } else { sfx.ctx?.resume(); window.speechSynthesis?.resume(); ann.held?.play(); ann.held = null; } }
+function setPause(p) { if (!G || G.over) return; paused = p; $('pause').hidden = !p; if (p) { sfx.ctx?.suspend(); ann.loop(0, 0); if (ann.el && !ann.el.paused && !ann.el.ended) { ann.held = ann.el; ann.el.pause(); } document.exitPointerLock?.(); } else { sfx.ctx?.resume(); ann.held?.play(); ann.held = null; } }
 
 const gauge = $('gauge').getContext('2d');
 function drawGauge(v, lim, atp) {
@@ -328,5 +328,5 @@ sel.onchange = syncDir; document.querySelectorAll('[name=dir]').forEach(r => r.o
 const syncMode = () => { opt.mode = document.querySelector('[name=mode]:checked').value; $('dirRow').hidden = opt.mode === 'ride'; $('help').dataset.m = opt.mode; }; document.querySelectorAll('[name=mode]').forEach(r => r.onchange = syncMode); syncMode();
 $('go').onclick = $('again').onclick = () => { start(); grab(); }; $('home').onclick = $('quit').onclick = toMenu; $('resume').onclick = () => { setPause(false); grab(); };
 $('vol').oninput = e => { sfx.volume(+e.target.value); ann.vol = +e.target.value; }; $('quality').onchange = resize;
-window.speechSynthesis?.getVoices(); ann.load(); resize(); requestAnimationFrame(frame); $('loading').hidden = true;
+ann.load(); resize(); requestAnimationFrame(frame); $('loading').hidden = true;
 window.__sim = { get G() { return G; }, start, act, line, look, world, lay, STATIONS, ann, tick, renderer, setNotch };
