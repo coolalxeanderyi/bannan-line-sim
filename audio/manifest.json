@@ -1,9 +1,107 @@
 {
   "files": {
-    "arrive_BL12": "arrive_BL12.mp3",
-    "closing": "closing.mp3",
+    "arrive_BL12": [
+      "hippo/bl12.mp3",
+      "hippo/left.mp3"
+    ],
+    "closing": "hippo/close.mp3",
     "psa_1": "psa_priority_seat.mp3",
-    "psa_2": "psa_no_food.mp3"
+    "psa_2": "hippo/no_food.mp3",
+    "arrive_BL01": [
+      "hippo/bl01.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL02": [
+      "hippo/bl02.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL03": [
+      "hippo/bl03.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL04": [
+      "hippo/bl04.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL05": [
+      "hippo/bl05.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL06": [
+      "hippo/bl06.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL07": [
+      "hippo/bl07.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL08": [
+      "hippo/bl08.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL09": [
+      "hippo/bl09.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL10": [
+      "hippo/bl10.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL11": [
+      "hippo/bl11.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL13": [
+      "hippo/bl13.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL14": [
+      "hippo/bl14.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL15": [
+      "hippo/bl15.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL16": [
+      "hippo/bl16.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL17": [
+      "hippo/bl17.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL18": [
+      "hippo/bl18.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL19": [
+      "hippo/bl19.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL20": [
+      "hippo/bl20.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL21": [
+      "hippo/bl21.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL22": [
+      "hippo/bl22.mp3",
+      "hippo/left.mp3"
+    ],
+    "arrive_BL23": [
+      "hippo/bl23.mp3",
+      "hippo/left.mp3"
+    ],
+    "psa_3": "hippo/headphones.mp3",
+    "psa_4": "hippo/family.mp3",
+    "psa_5": "hippo/lean_new.mp3"
   },
-  "sfx": { "open": "door_open.mp3", "close": "door_close.mp3", "alert": "alert.mp3" }
+  "sfx": {
+    "open": "door_open.mp3",
+    "close": "door_close.mp3",
+    "alert": "alert.mp3"
+  }
 }

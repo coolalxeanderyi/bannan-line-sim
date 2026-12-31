@@ -34,9 +34,10 @@ node tools/looks.mjs <資料夾> 0,1,2   # 車站截圖；車廂用 tools/car.mj
 代號後可加 `_E` 或 `_W` 區分方向，例如 `arrive_BL23_E`。
 
 ## 錄音來源與授權
-`audio/` 內的錄音（台北車站到站廣播、開關門聲、警示音、關門與宣導廣播）取自 Petrix Huang 的[台北捷運廣播模擬程式](https://petrix.me/trtc)（[YouTube](https://www.youtube.com/PetrixHuangChannel)），以[創用 CC 姓名標示－非商業性－相同方式分享 3.0 台灣](https://creativecommons.org/licenses/by-nc-sa/3.0/tw/)釋出，已轉為 MP3。原始音檔版權為臺北捷運公司所有。
+- `audio/hippo/`：全線 23 站到站廣播、開門側、關門與部分宣導廣播，由 [@ShippoHsuVlog](https://www.youtube.com/@ShippoHsuVlog) 錄製，取自[台北捷運廣播選播](https://hippoinwindow20.github.io/trtc/)，已依該站要求告知站長。以 `tools/hippo.mjs` 匯入。再利用前請自行向站長告知。
+- `audio/` 其餘檔案（開關門聲、警示音、讓座宣導等）：取自 Petrix Huang 的[台北捷運廣播模擬程式](https://petrix.me/trtc)（[YouTube](https://www.youtube.com/PetrixHuangChannel)），以[創用 CC 姓名標示－非商業性－相同方式分享 3.0 台灣](https://creativecommons.org/licenses/by-nc-sa/3.0/tw/)釋出，已轉為 MP3。
 
-其餘 22 站目前沒有錄音，以瀏覽器語音合成國語和英語。`tools/hippo.mjs` 可從 [@ShippoHsuVlog](https://www.youtube.com/@ShippoHsuVlog) 的[台北捷運廣播選播](https://hippoinwindow20.github.io/trtc/)匯入全線 23 站錄音；該站要求公開計畫使用前先來信告知並註明出處，完成後再執行並提交。
+原始音檔版權為臺北捷運公司所有。月台列車進站廣播沒有錄音，以瀏覽器語音合成。
 
 ## 資料依據
 - 各站樓梯、電扶梯、電梯、出口、閘門、詢問處、廁所等的前後位置，量自臺北捷運公司各站[車站剖面相關位置圖](https://www.metro.taipei/)，資料在 `js/layout.js`。
