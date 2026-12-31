@@ -23,16 +23,10 @@ const want = typeof location !== 'undefined' ? new URLSearchParams(location.sear
 export const LID = LINES[want] ? want : 'BL';
 export const LINE = LINES[LID], LINE_COLOR = LINE.color, LINE_PRE = LINE.pre || LID, LINE_ZH = LINE.zh.replace(/（.*/, '');
 export const LINE_TEXT = DARK_TEXT.has(LID) || DARK_TEXT.has(LINE_PRE) && LID === 'O2' ? '#1c1c1c' : '#fff';
+import { LOOK } from './looks.js';
 const DATA = (await import(`./lines/${LID}.js`)).default;
 export const GEO = DATA.geo;
-export const STATIONS = DATA.st.map((s, i) => ({ i, code: s.c, zh: s.zh, en: s.en, transfers: s.tr || [], ty: s.ty, raw: s, look: s.look || lookOf(s), plat: s.plat }));
-// 沒有實景照片可對照的車站：依站碼從下列色板組合，讓各站可以區分
-function lookOf(s) {
-  const n = [...s.c].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), pk = (a, k) => a[(n >>> k) % a.length], out = !'UKT'.includes(s.ty) && s.ty !== 'SU' && !(s.ty === 'SK' && s.c[0] !== 'Y');
-  const wall = pk(['#cdc7b6', '#a9b4b8', '#d8cba9', '#8f8478', '#b7c4b4', '#c9a988', '#9fb0c4', '#d9dcd6', '#a08a94', '#7f9492', '#c4b7a0', '#b3a08a', '#8c9aa8'], 0), alt = pk(['#4f7f9f', '#8a5a44', '#3f6f5c', '#b98534', '#6a5a86', '#9c4a44'], 5);
-  return { wall, alt, pat: pk([null, null, 'check', 'stripe', null], 9), ceil: [pk(out ? ['linear', 'panel', 'linear'] : ['panel', 'linear', 'grid', 'gloss', 'coffer', 'panel'], 12), pk(['#d5d2c8', '#aeb4b7', '#c9ced0', '#8d9294', '#cdbf9f', '#dfe2e0'], 15)], col: [pk(['square', 'round', 'steel', 'square'], 18), pk(['#d9d6cc', '#e4e6e2', '#c3c8ca', '#d6d2c6', '#ebe4d2'], 20)], floor: pk(['#cdc6b9', '#bdb5a8', '#c9c6c0', '#d2cec4', '#a39c91', '#c4bdb0'], 23) };
-}
-
+export const STATIONS = DATA.st.map((s, i) => ({ i, code: s.c, zh: s.zh, en: s.en, transfers: s.tr || [], ty: s.ty, raw: s, look: LOOK[s.c], plat: s.plat }));
 // ── 車型尺寸（公尺）──
 const HEAVY = { len: 23.5, n: 6, hw: 1.6, dz: [-1.5, -.5, .5, 1.5].map(k => k * 23.5 / 4), pl: 72 };
 const SPEC = {

@@ -1,7 +1,7 @@
 // 車站細部設備：電扶梯、樓梯、逃生門、消防、標示、天花設備、穿堂層閘門與出口通道
 import * as THREE from 'three';
 import { Lift } from './lift.js';
-import { box, canvasTex, fit, badge, roundRect, FONT, EN, Batch } from './kit.js';
+import { box, own, canvasTex, fit, badge, roundRect, FONT, EN, Batch } from './kit.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, TRANSFERS } from './data.js';
 
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
@@ -122,9 +122,9 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
   st.hangZ = Y.stairs.map(t => t.zf - t.q * 3);
 
   // ── 柱與座椅、滅火器 ──
-  let k = -1; for (let z = -67.5; z <= 68; z += 9) {
+  const ring = L.col[2] && own(new THREE.MeshStandardMaterial({ color: L.col[2], roughness: .5 })); let k = -1; for (let z = -67.5; z <= 68; z += 9) {
     if (!clearP(Y, z, 3.2) || holeAt(Y, z, 1)?.open) continue; k++; const Z = z, q = 1, c = L.col[0];
-    if (c === 'round') { p.cyl(colM, .48, 3.3, 0, FY + 1.65, Z, 0, 0, 0, 32); b.cyl(M.dark, .5, .14, 0, FY + .07, Z, 0, 0, 0, 32); for (const y of [1.1, 2.3]) b.cyl(M.frame, .482, .012, 0, FY + y, Z, 0, 0, 0, 32); if (L.rings) rings(0, FY, Z, .48); }
+    if (c === 'round') { p.cyl(colM, .48, 3.3, 0, FY + 1.65, Z, 0, 0, 0, 32); if (ring) for (const y of [1.25, 2.6]) b.cyl(ring, .486, .22, 0, FY + y, Z, 0, 0, 0, 32); b.cyl(M.dark, .5, .14, 0, FY + .07, Z, 0, 0, 0, 32); for (const y of [1.1, 2.3]) b.cyl(M.frame, .482, .012, 0, FY + y, Z, 0, 0, 0, 32); if (L.rings) rings(0, FY, Z, .48); }
     else if (c !== 'none') { p.box(colM, .8, 3.3, .8, 0, FY + 1.65, Z); b.box(M.dark, .83, .14, .83, 0, FY + .07, Z); for (const y of [1.15, 2.25]) b.box(M.frame, .806, .012, .806, 0, FY + y, Z); for (const ex of [-1, 1]) for (const ez of [-1, 1]) b.box(M.steel, .035, 3.2, .035, ex * .395, FY + 1.7, Z + ez * .395); }
     if (c !== 'none') { block('platform', 0, Z, 1, 1); for (const d of [-1, 1]) { const o = c === 'round' ? .49 : .41; put('colNo', d * o, FY + 1.75, Z, d * Math.PI / 2); if (k % 5 === 1) put('noFood', d * (o + .005), FY + 1.13, Z, d * Math.PI / 2); if (k % 5 === 2) { put('alarm', d * (o + .06), FY + 1.35, Z, d * Math.PI / 2); b.box(M.ext, .1, .4, .32, d * (o - .0), FY + 1.35, Z); } } }
     if (k % 4 === 1 || k % 4 === 3) { const ze = Z + q * .72; p.box(M.ext, .5, .24, .28, 0, FY + .12, ze); put('extLabel', 0, FY + .13, ze + .145, 0); put('extLabel', 0, FY + .13, ze - .145, Math.PI); for (const e of [-.12, .12]) { p.cyl(M.ext, .075, .42, e, FY + .43, ze, 0, 0, 0, 14); p.cyl(M.sticker, .077, .14, e, FY + .42, ze, 0, 0, 0, 14); p.cyl(M.dark, .03, .09, e, FY + .68, ze, 0, 0, 0, 8); p.box(M.dark, .03, .03, .15, e, FY + .73, ze + .03); } block('platform', 0, ze, .6, .5); }

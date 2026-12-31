@@ -24,6 +24,14 @@ for (const s of STATIONS) {
   const used = new Set((r.open || []).flat());
   L.holes = L.stairs.filter((_, i) => !used.has(i)).map(q => ({ a: Math.min(q.zf, q.zh), b: Math.max(q.zf, q.zh), hw: q.hw, st: [q] }));
   for (const [i, j] of r.open || []) { const A = L.stairs[i], B = L.stairs[j]; L.holes.push({ a: Math.min(A.zh, B.zh), b: Math.max(A.zh, B.zh), hw: OPEN, open: true, st: [A, B] }); }
+  if (s.look.at && !r.open) { // 挑高中庭：樓板開口由樓梯下端往外延伸，遇到電梯、閘門或另一座樓梯為止
+    const Q = [...L.stairs].sort((a, b) => a.zf - b.zf), done = new Set(), out = [];
+    for (const t of Q) { if (done.has(t)) continue; done.add(t); const d = -t.q, past = z => (z - t.zf) * d > .5; let lim = d * 64, mate = null;
+      for (const [z, m] of [[L.lift, 3.4], ...L.gates.map(g => [g.z, 5.5])]) if (past(z)) { const v = z - d * m; if ((lim - v) * d > 0) lim = v; }
+      for (const u of Q) if (u !== t && past((u.zf + u.zh) / 2)) { const face = u.q === d, n = face ? u.zf : u.zh, v = face ? n : n - d * 4.5; if ((lim - v) * d > 0) { lim = v; mate = face && !done.has(u) ? u : null; } }
+      const far = mate ? mate.zh : lim, ok = (far - t.zf) * d > 3; if (mate && ok) done.add(mate); const e = ok ? far : t.zf; out.push({ a: Math.min(t.zh, e), b: Math.max(t.zh, e), hw: ok ? OPEN : t.hw, open: ok, st: ok && mate ? [t, mate] : [t] }); }
+    L.holes = out;
+  }
   L.holes.sort((x, y) => x.a - y.a);
   { const room = d => Math.min(...[...L.stairs.flatMap(k => [k.zf, k.zh]), ...L.holes.flatMap(h => [h.a, h.b]), ...L.gates.map(k => k.z), d * 71].map(z => (z - L.lift) * d).filter(v => v > 0)); L.liftQ = room(1) >= room(-1) ? 1 : -1; } // 電梯門開向較寬敞的一側
   let side = 1; L.exits = Object.entries(r.ex).map(([no, f]) => { const z = Z(f), end = f < .02 ? 1 : f > .98 ? -1 : 0; return { no, zh: s.raw.nm?.[no] || s.raw.lb?.[r.pay[1] != null && f > r.pay[1] ? 1 : 0] || '', el: r.el.map(String).includes(no), z, end, f }; }).sort((a, b) => a.f - b.f);

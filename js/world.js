@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Batch, box, canvasTex, dispose, own, badge, chips, fit, roundRect, FONT, EN, person } from './kit.js';
 import { addDetails, moveEscalators, blinkWarn, leafStickers, moveStickers } from './details.js';
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
+import { bright, ceilFiller, lamps, wallTex, floorTex } from './surface.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, PX, DOORS_Z, RUBBER, terminal, TRANSFERS, DARK_TEXT } from './data.js';
 import { GStation } from './gstation.js';
 import { openChunk, portal, makeSky } from './outdoor.js';
@@ -12,28 +13,15 @@ const WX = 9.7, TR = 2.75, TCY = 2.05;
 
 export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8' }))); }
 
-// 天花板、牆面、地坪貼圖
-export function ceilTex([kind, c]) {
-  const sz = { linear: .9, panel: 1.35, gloss: 1.35, grid: 1.2, coffer: 2.4, tri: 2.4 }[kind];
-  return canvasTex(512, 512, g => {
-    g.fillStyle = c; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(15,15,15,.75)'; g.lineWidth = 5;
-    if (kind === 'linear') { for (let i = 0; i < 512; i += 64) { g.fillStyle = 'rgba(10,12,14,.72)'; g.fillRect(i, 0, 20, 512); } }
-    else if (kind === 'grid') { g.fillStyle = 'rgba(20,18,15,.5)'; g.fillRect(70, 70, 372, 372); g.strokeRect(0, 0, 512, 512); g.lineWidth = 3; for (let i = 100; i < 440; i += 34) { g.beginPath(); g.moveTo(i, 70); g.lineTo(i, 442); g.moveTo(70, i); g.lineTo(442, i); g.stroke(); } }
-    else if (kind === 'coffer') { g.lineWidth = 26; g.strokeStyle = 'rgba(40,36,32,.8)'; g.strokeRect(0, 0, 512, 512); g.lineWidth = 5; g.strokeRect(60, 60, 392, 392); }
-    else if (kind === 'tri') { for (const [f, p] of [['#3f7fb5', [0, 0, 256, 0, 0, 256]], ['#9fbdd2', [512, 512, 256, 512, 512, 256]], ['#5e97c4', [256, 256, 512, 256, 256, 512]]]) { g.fillStyle = f; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.fill(); } g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); }
-    else g.strokeRect(0, 0, 512, 512);
-  }, [sz, sz]);
+// 全高月台門上方的淺色門楣：黑字站名，路線色塊內為行進方向
+export function creamBand(c, w, h, S, T, last, left) {
+  if (RUBBER) { // 文湖線內湖段：淺色門楣上的橘褐色站名牌
+    c.fillStyle = S.look.psd; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; for (const k of [0, 1]) { const x0 = k * w / 2 + 30, q = w * .15; c.fillStyle = LINE_COLOR; c.fillRect(x0, 0, q, h); c.fillStyle = LINE_TEXT; c.textAlign = 'left'; badge(c, S.code, x0 + 24, h / 2, h * .7, 'rgba(0,0,0,.25)'); c.fillStyle = LINE_TEXT; fit(c, S.zh, x0 + 50, h * .36, q - 60, h * .54); fit(c, S.en, x0 + 50, h * .8, q - 60, h * .26, 'bold', EN); c.fillStyle = '#23282b'; if (last) fit(c, '終點站', x0 + q + 24, h / 2, 160, 22); else { c.font = `bold 32px ${EN}`; c.fillText(left ? '←' : '→', x0 + q + 20, h / 2); fit(c, '往 ' + T.zh, x0 + q + 62, h * .34, 190, 20); fit(c, 'To ' + T.en, x0 + q + 62, h * .76, 190, 11, 'bold', EN); } } return;
+  }
+  c.fillStyle = S.look.psd; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; for (const k of [0, 1]) { const x0 = k * w / 2, q = w * .13; c.fillStyle = LINE_COLOR; c.fillRect(x0 + 30, 0, q, h); c.fillStyle = LINE_TEXT; c.textAlign = 'left';
+    if (last) fit(c, '終點站　本月台不提供搭乘', x0 + 40, h / 2, q - 20, 24); else { c.font = `bold 34px ${EN}`; c.fillText(left ? '←' : '→', left ? x0 + 40 : x0 + q - 16, h / 2); fit(c, '往 ' + T.zh, x0 + (left ? 86 : 44), h * .34, q - 80, 22); fit(c, 'To ' + T.en, x0 + (left ? 86 : 44), h * .76, q - 80, 12, 'bold', EN); }
+    const sx = x0 + w * .27; badge(c, S.code, sx, h / 2, h * .74); c.fillStyle = '#17191b'; c.textAlign = 'left'; fit(c, S.zh, sx + h * .5, h * .36, 230, h * .56); fit(c, S.en.toUpperCase(), sx + h * .5, h * .8, 250, h * .25, 'bold', EN); }
 }
-export function wallTex(L) { // 6.4 m × 2.7 m
-  return canvasTex(1024, 432, (g, w, h) => {
-    g.fillStyle = L.wall; g.fillRect(0, 0, w, h); const n = 4, r = 2, cw = w / n, rh = h / r;
-    for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .07})`; g.fillRect(i * cw, j * rh, cw, rh); if (L.pat === 'check' && (i * 3 + j) % 4 === 1) { g.fillStyle = L.alt; g.fillRect(i * cw, j * rh, cw, rh); } }
-    if (L.pat === 'stripe') { g.fillStyle = L.alt; g.fillRect(0, 26, w, 62); }
-    if (L.pat === 'mural') { for (let i = 0; i < 170; i++) { g.fillStyle = `rgba(255,${230 + Math.random() * 25},${190 + Math.random() * 60},${.4 + Math.random() * .6})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h * .8, 1 + Math.random() * 3.5, 0, 7); g.fill(); } for (let i = 0; i < 26; i++) { const x = Math.random() * w, H = 50 + Math.random() * 130; g.fillStyle = `hsl(${215 + Math.random() * 25},45%,${14 + Math.random() * 14}%)`; g.fillRect(x, h - H, 46, H); g.fillStyle = '#ffd98a'; for (let k = 0; k < 7; k++) g.fillRect(x + 6 + Math.random() * 32, h - H + 8 + Math.random() * (H - 16), 5, 7); } }
-    g.strokeStyle = 'rgba(12,12,12,.6)'; g.lineWidth = 3; if (L.pat !== 'mural') for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) g.strokeRect(i * cw, j * rh, cw, rh); else for (let i = 0; i < n; i++) g.strokeRect(i * cw, -4, cw, h + 8);
-  }, [6.4, 2.7]);
-}
-export function floorTex(c) { return canvasTex(512, 512, (g, w) => { g.fillStyle = c; g.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .09})`; g.fillRect(i * 128, j * 128, 128, 128); } for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '30,26,22' : '255,255,255'},.09)`; g.fillRect(Math.random() * w, Math.random() * w, 2, 2); } g.strokeStyle = 'rgba(60,54,48,.55)'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.strokeRect(i * 128, j * 128, 128, 128); }, [1.6, 1.6]); }
 const POSTERS = [['#e8582c', '#ffd36b', '慢慢走', '請緊握扶手'], ['#1c7c8c', '#c8f0e4', '禮讓座位', '讓愛流動'], ['#5b3f98', '#f3c7ea', '城市的光', '下一站遇見'], ['#28703f', '#e9f3b0', '低碳生活', '搭捷運最環保'], ['#c03a57', '#ffe1d6', '先下後上', '排隊候車']];
 
 export class Station {
@@ -42,7 +30,7 @@ export class Station {
     const s = line.stationS[i], t = line.tangent(s); line.point(s, g.position);
     g.rotation.y = Math.atan2(-t.x, -t.z);
     const mat = o => own(new THREE.MeshStandardMaterial(o));
-    const theme = mat({ map: wallTex(L), roughness: .42, metalness: .05 }), ceil = mat({ map: ceilTex(L.ceil), roughness: L.ceil[0] === 'gloss' ? .22 : .7, metalness: L.ceil[0] === 'gloss' ? .5 : 0 });
+    const theme = bright(mat({ map: wallTex(L), roughness: .42, metalness: .05 }), .14), fillP = ceilFiller(b, L.ceil, mat), fillH = L.hc ? ceilFiller(b, L.hc, mat) : fillP, ceil = fillP.mat, H0 = L.hall, wallH = bright(mat({ map: wallTex({ wall: H0[0], pat: H0[1], alt: H0[2] }, 3.2), roughness: .42, metalness: .05 }), .16), psd = L.psd ? mat({ color: L.psd, roughness: .4, metalness: .15 }) : M.steel;
     const floor = mat({ map: floorTex(L.floor), roughness: .3, color: '#cfcfcf' }), colM = mat({ color: L.col[1], roughness: L.col[0] === 'steel' ? .25 : .5, metalness: L.col[0] === 'steel' ? .7 : 0 });
     const inner = L.col[0] === 'steel' ? colM : mat({ color: L.col[1] === '#ccc' ? '#d5d8d8' : L.col[1], roughness: .45 }), full = L.full;
     this.full = full;
@@ -61,13 +49,13 @@ export class Station {
       const gx = d * (PX - .14), H = full ? 2.2 : 1.3;
       for (let k = 0; k <= DOORS_Z.length; k++) {
         const a = k ? DOORS_Z[k - 1] + .85 : -71, c = k < DOORS_Z.length ? DOORS_Z[k] - .85 : 71, w = c - a, z = (a + c) / 2, half = w / 2;
-        b.box(M.steel, .16, .34, w, gx, FY + .17, z); b.box(M.psdGlass, .03, H - .5, w - .5, gx, FY + .34 + (H - .5) / 2, z);
+        b.box(psd, .16, .34, w, gx, FY + .17, z); b.box(M.psdGlass, .03, H - .5, w - .5, gx, FY + .34 + (H - .5) / 2, z);
         for (const y of [.37, H - .13]) b.box(M.frame, .07, .07, w - .3, gx, FY + y, z);
         for (const q of [0, -1, 1]) b.box(M.frame, .07, H - .4, .06, gx, FY + .34 + (H - .5) / 2, z + q * (half - .33));
-        for (const e of [a + .13, c - .13]) { b.box(M.steel, .22, H - .05, .26, gx, FY + (H - .05) / 2, e); }
+        for (const e of [a + .13, c - .13]) { b.box(psd, .22, H - .05, .26, gx, FY + (H - .05) / 2, e); }
         if (!full) { b.box(M.cap, .25, .09, w, gx, FY + H, z); for (const e of [a + .13, c - .13]) b.box(M.cap, .27, .13, .3, gx, FY + H + .02, e); }
       }
-      if (full) { b.box(M.steel, .3, 1, 144, gx, FY + 2.68, 0); b.box(M.cap, .31, .1, 144, gx, FY + 2.24, 0); }
+      if (full) { b.box(psd, .3, 1, 144, gx, FY + 2.68, 0); b.box(L.psd ? M.frame : M.cap, .31, .1, 144, gx, FY + 2.24, 0); }
       // 候車線
       for (const z of DOORS_Z) for (const q of [-1, 1]) { b.box(M.line, 1.1, .005, .07, d * (PX - 1.62), FY + .003, z + q * .95); b.box(M.line, .8, .005, .07, d * (PX - 2.42), FY + .003, z + q * 1.23, 0, d * q * .78); b.box(M.line, .9, .005, .07, d * (PX - 1.52), FY + .003, z + q * 1.6); b.box(M.line, .07, .005, .5, d * (PX - 1.02), FY + .003, z + q * 1.28); }
       // 軌道側燈箱
@@ -76,15 +64,15 @@ export class Station {
     b.box(M.slab, PX * 2 + .2, .3, SH * 2, 0, -.35, 0);
     // ── 天花板與樓板 ──
     const Y = S.lay, cuts = [...Y.holes, { a: Y.lift - 1, b: Y.lift + 1, hw: 1 }].sort((u, v) => u.a - v.a);
-    for (const [m, y, th, w, E] of [[ceil, 4.42, .06, 4.55, SH], [floor, CY - .1, .2, WX, SH]]) { // 月台天花板止於指標帶，軌道上方為深色
-      let z = -E; const seg = (a, c) => { if (c > a + .01) b.box(m, w * 2, th, c - a, 0, y, (a + c) / 2); };
-      for (const h of cuts) { seg(z, h.a); if (w > h.hw) for (const e of [-1, 1]) b.box(m, w - h.hw, th, h.b - h.a, e * (w + h.hw) / 2, y, (h.a + h.b) / 2); z = h.b; } seg(z, E);
+    for (const [m, y, th, w, E] of [[null, 4.42, .06, 4.55, SH], [floor, CY - .1, .2, WX, SH]]) { // 月台天花板止於指標帶，軌道上方為深色
+      let z = -E; const slab = m ? (x0, x1, z0, z1) => b.box(m, x1 - x0, th, z1 - z0, (x0 + x1) / 2, y, (z0 + z1) / 2) : (x0, x1, z0, z1) => fillP(x0, x1, z0, z1, y), seg = (a, c) => { if (c > a + .01) slab(-w, w, a, c); };
+      for (const h of cuts) { seg(z, h.a); if (w > h.hw) { slab(-w, -h.hw, h.a, h.b); slab(h.hw, w, h.a, h.b); } z = h.b; } seg(z, E);
     }
     for (const d of [-1, 1]) {
       b.box(M.voidc, 5.2, .1, SH * 2, d * 7.25, 4.6, 0); b.box(M.voidc, .1, .9, SH * 2, d * 4.72, 4.1, 0);
       b.box(M.lamp, .1, .07, 142, d * 4.86, 3.58, 0); b.box(M.steel, .2, .05, 144, d * 4.8, 3.64, 0);
-      for (let z = -68; z <= 68; z += 4) { if (holeAt(Y, z, .8)?.open) continue; if (L.ceil[0] === 'linear') b.box(M.lamp, .14, .05, 2.6, d * 3.4, 4.37, z); else b.box(M.lamp, .62, .05, 1.25, d * 3.4, 4.38, z); }
-      for (let z = -70; z <= 70; z += 4) b.box(M.lamp, .3, .05, 2.4, d * 4.6, 8.92, z);
+      for (let z = -68; z <= 68; z += 4) { if (holeAt(Y, z, .8)?.open) continue; if (lamps(b, M, L.lt, d * 3.4, 4.37 - fillP.drop, z)) continue; if (L.ceil[0] === 'linear') b.box(M.lamp, .14, .05, 2.6, d * 3.4, 4.37, z); else b.box(M.lamp, .62, .05, 1.25, d * 3.4, 4.38, z); }
+      for (let z = -70; z <= 70; z += 4) { const x = L.at ? 6.2 : 4.6; if (!lamps(b, M, L.lt, d * x, 8.92 - (L.hc?.[2] && x < L.hc[2][2] ? fillH.dropC : fillH.drop), z)) b.box(M.lamp, .3, .05, 2.4, d * x, 8.92, z); if (L.at && z % 8 === 2) b.cyl(M.lamp, .16, .04, d * 1.8, 8.92 - fillH.dropC, z, 0, 0, 0, 18); }
     }
     for (const q of [-1, 1]) b.box(inner, PX * 2 - .5, 3.4, .3, 0, FY + 1.6, q * 72.2);
     // ── 穿堂層開口護欄：樓梯上端留出入口 ──
@@ -96,7 +84,7 @@ export class Station {
       for (const e of [-1, 1]) { const n = Math.max(2, Math.round(len / 1.2)), x = e * (h.hw + .026); for (let k = 0; k <= n; k++) b.box(M.frame, .008, 1.36, .012, x, 5.12, h.a + k * len / n); b.box(M.frame, .008, .012, len, x, 5.1, zc); b.box(M.steel, .03, .09, len, x, 4.43, zc); } // 開口側板的板縫與收邊
       for (const [z, q] of [[h.a, -1], [h.b, 1]]) { const st = h.st.find(t => Math.abs(t.zh - z) < .1); if (!st) rail(h.hw * 2, 0, 0, z); else if (h.open) for (const e of [-1, 1]) rail(h.hw - st.hw, 0, e * (h.hw + st.hw) / 2, z); }
     }
-    b.box(ceil, WX * 2, .06, END * 2, 0, 8.98, 0);
+    fillH(-WX, WX, -END, END, 8.98);
     // 端牆（含隧道口）
     for (const q of [-1, 1]) {
       const w = new THREE.Shape(); w.moveTo(-WX, -1.4); w.lineTo(WX, -1.4); w.lineTo(WX, 4.6); w.lineTo(-WX, 4.6);
@@ -104,7 +92,7 @@ export class Station {
       const G = new THREE.ShapeGeometry(w, 24); if (q > 0) G.rotateY(Math.PI); b.add(M.voidc, G, 0, 0, q * SH);
     }
     for (const d of [-1, 1]) { b.box(M.amber, .5, .5, .05, d * (TRACK_X + 2.4), 2.6, -d * 70.6); b.box(M.black, .1, .5, .08, d * (TRACK_X + 2.4), 2.6, -d * 70.6); }
-    addDetails(this, b, p, g, { inner, floor, ceil, colM, theme });
+    addDetails(this, b, p, g, { inner, floor, ceil, colM, theme: wallH });
     b.build(g); const props = p.build(); props.traverse(m => m.castShadow = m.isMesh); g.add(props);
     this.signs(g);
     // ── 月台門扇：銀色下板、黑框玻璃、黃色警語 ──
@@ -125,7 +113,7 @@ export class Station {
     for (const d of [-1, 1]) {
       const T = terminal(d), last = T.i === this.i, bw = 23.5;
       const band = sign(bw, .62, 88, (c, w, h) => {
-        c.fillStyle = LINE_COLOR === '#0070bd' ? '#0a4ea2' : LINE_COLOR; c.fillRect(0, 0, w, h); c.fillStyle = LINE_TEXT; c.textBaseline = 'middle';
+        if (L.psd) return creamBand(c, w, h, S, T, last, true); c.fillStyle = LINE_COLOR === '#0070bd' ? '#0a4ea2' : LINE_COLOR; c.fillRect(0, 0, w, h); c.fillStyle = LINE_TEXT; c.textBaseline = 'middle';
         for (const k of [0, 1]) { const x0 = k * w / 2;
           c.textAlign = 'left'; c.strokeStyle = LINE_TEXT; c.lineWidth = 3;
           if (!last) { c.font = `bold 40px ${EN}`; c.fillText('←', x0 + 60, h / 2); c.font = `bold 21px ${FONT}`; let tw = c.measureText(T.zh).width; c.font = `bold 13px ${EN}`; tw = Math.max(tw, c.measureText(T.en).width, 96) + 26; c.font = `bold 21px ${FONT}`; c.beginPath(); c.roundRect(x0 + 116, 5, tw, h - 10, 9); c.stroke(); c.textAlign = 'center'; c.fillText(T.zh, x0 + 116 + tw / 2, 20); fit(c, T.en, x0 + 116 + tw / 2, 41, tw - 10, 13, 'bold', EN); }

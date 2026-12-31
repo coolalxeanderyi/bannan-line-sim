@@ -4,7 +4,8 @@ import { Batch, box, canvasTex, dispose, own, badge, chips, fit, roundRect, FONT
 import { dec, decal, place, railGeo, stepGeo, edgeGeo, exitDecal, routeDecal } from './details.js';
 import { Lift } from './lift.js';
 import { STATIONS, PLAT as PL, DOORS_Z, CARS, DOOR_Z, LINE_COLOR, LINE_TEXT, LINE_PRE, LINE_ZH, LINE, RUBBER, LID, TRANSFERS, DARK_TEXT, terminal } from './data.js';
-import { sign, ceilTex, wallTex, floorTex } from './world.js';
+import { sign, creamBand } from './world.js';
+import { bright, ceilFiller, lamps, roof, wallTex, floorTex } from './surface.js';
 
 const D3 = new THREE.Object3D(); D3.rotation.order = 'YXZ';
 const EW = 2.9, EH = 2.55, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), uq = a => [...new Set(a.map(v => +v.toFixed(3)))].sort((p, q) => p - q);
@@ -26,11 +27,12 @@ export class GStation {
   constructor(M, line, i) {
     this.generic = true; this.M = M; this.i = i; const S = this.S = STATIONS[i], L = S.look, P = this.P = S.plan, g = this.group = new THREE.Group(), b = new Batch(), p = new Batch();
     const s = line.stationS[i], t = line.tangent(s); line.point(s, g.position); g.rotation.y = Math.atan2(-t.x, -t.z);
-    const mat = o => own(new THREE.MeshStandardMaterial(o)), gloss = L.ceil[0] === 'gloss';
+    const mat = o => own(new THREE.MeshStandardMaterial(o)), H0 = L.hall;
     this.out = P.env !== 'T'; this.full = L.full ?? (RUBBER || (LID === 'Y' && !this.out)); this.blocks = []; this.lists = {}; this.maps = []; this.routes = []; this.taken = [];
-    const m = this.m = { theme: mat({ map: wallTex(L), roughness: .42, metalness: .05 }), ceil: mat({ map: ceilTex(L.ceil), roughness: gloss ? .22 : .7, metalness: gloss ? .5 : 0 }), floor: mat({ map: floorTex(L.floor), roughness: .3, color: '#cfcfcf' }), col: mat({ color: L.col[1], roughness: L.col[0] === 'steel' ? .25 : .5, metalness: L.col[0] === 'steel' ? .7 : 0 }) };
+    const m = this.m = { theme: bright(mat({ map: wallTex(L, 2.9), roughness: .42, metalness: .05 }), .14), hall: bright(mat({ map: wallTex({ wall: H0[0], pat: H0[1], alt: H0[2] }, 3.1), roughness: .42, metalness: .05 }), .16), psd: L.psd ? mat({ color: L.psd, roughness: .4, metalness: .15 }) : M.steel, ring: L.col[2] ? mat({ color: L.col[2], roughness: .5 }) : M.blue, fr: L.fr ? mat({ color: L.fr, roughness: .45, metalness: .2 }) : M.steel, floor: mat({ map: floorTex(L.floor), roughness: .3, color: '#cfcfcf' }), col: mat({ color: L.col[1], roughness: L.col[0] === 'steel' ? .25 : .5, metalness: L.col[0] === 'steel' ? .7 : 0 }) };
     m.inner = L.col[0] === 'steel' ? m.col : mat({ color: L.col[1] === '#ccc' ? '#d5d8d8' : L.col[1], roughness: .45 });
-    this.b = b; this.p = p; this.edges = P.F.map(f => outline(f.R));
+    const cf = {}; this.fill = (f, ...a) => { const F = P.F[f], k = F.k !== 'plat' ? (L.hc ? 'hc' : 'ceil') : L.cu && P.F.some(q => q.k === 'plat' && q.y < F.y) ? 'cu' : 'ceil'; cf[k] ??= ceilFiller(b, L[k], mat); if (a.length) cf[k](...a); return cf[k]; };
+    this.mat = mat; this.b = b; this.p = p; this.edges = P.F.map(f => outline(f.R));
     this.other = P.other ? TRANSFERS[P.other] : null;
     this.floors(); this.walls(); P.K.forEach((k, j) => this.link(k, j)); this.lifts = P.V.map(v => this.lift1(v));
     this.tracks(); this.doorsBuild(); P.G.forEach(q => this.gate(q)); P.E.forEach(e => this.exit(e)); this.furnish(); this.escalators(); this.signs();
@@ -47,7 +49,7 @@ export class GStation {
   above(f) { const { F } = this.P, y = F[f].y; return F.filter(q => q.y > y + 2 && q.R.some(r => F[f].R.some(s => r[0] < s[1] - .5 && r[1] > s[0] + .5 && r[2] < s[3] - .5 && r[3] > s[2] + .5))).sort((u, v) => u.y - v.y)[0]; }
 
   floors() {
-    const { b, p, M, m, P } = this;
+    const { b, p, M, m, P } = this, L = this.S.look;
     P.F.forEach((F, f) => {
       const up = this.holes(f), dn = this.holes(f, false), y = F.y, plat = F.k === 'plat', U = this.above(f), H = this.top(f), ds = P.D.filter(d => d.f === f), oth = this.other && plat ? [{ x: -ds[0].x, px: 1, oth: 1 }] : [];
       // 地坪：月台邊緣另鋪導盲磚
@@ -56,30 +58,45 @@ export class GStation {
       if (this.out && !P.F.some(q => q.y < y - 2)) for (const [x0, x1, z0, z1] of cells(F.R, up)) b.box(M.concrete, x1 - x0, .3, z1 - z0, (x0 + x1) / 2, y - .37, (z0 + z1) / 2);
       // 天花板：上方有樓層時開口對齊樓梯；戶外月台為雨棚
       const canopy = plat && this.out && !U, R = canopy ? F.R.map(r => { const d = ds.filter(q => Math.abs(q.x - (q.px < 0 ? r[1] : r[0])) < .8); let [x0, x1] = r; for (const q of d) if (q.px < 0) x1 = q.x + 1.7; else x0 = q.x - 1.7; return [x0, x1, r[2] - 1, r[3] + 1]; }) : F.R;
-      for (const [x0, x1, z0, z1] of cells(R, dn)) { b.box(m.ceil, x1 - x0, .06, z1 - z0, (x0 + x1) / 2, H + .03, (z0 + z1) / 2); if (!U) b.box(this.out ? M.roof : M.voidc, x1 - x0, .16, z1 - z0, (x0 + x1) / 2, H + .15, (z0 + z1) / 2); }
-      if (canopy) for (const r of R) { for (const x of [r[0], r[1]]) b.box(M.steel, .12, .34, r[3] - r[2], x, H + .08, (r[2] + r[3]) / 2); for (let z = Math.ceil(r[2] / 6) * 6; z < r[3]; z += 6) b.box(M.steel, r[1] - r[0], .16, .14, (r[0] + r[1]) / 2, H - .06, z); }
+      const shaped = plat && this.out && L.roof && L.roof[0] !== 'flat', near = shaped && U ? U.R.map(r => [r[2] - .4, r[3] + .4]) : [], gaps = [...near, ...(shaped ? dn.map(h => [h[2] - .3, h[3] + .3]) : [])];
+      for (const [x0, x1, z0, z1] of cells(shaped ? [] : R, dn)) { this.fill(f, x0, x1, z0, z1, H + .03, (R[0][0] + R[0][1]) / 2); if (!U) b.box(this.out ? M.roof : M.voidc, x1 - x0, .16, z1 - z0, (x0 + x1) / 2, H + .15, (z0 + z1) / 2); }
+      if (shaped) for (const r of F.R.map(r => { const d = ds.filter(q => Math.abs(q.x - (q.px < 0 ? r[1] : r[0])) < .8); let [x0, x1] = r; for (const q of d) if (q.px < 0) x1 = q.x + 1.7; else x0 = q.x - 1.7; return [x0, x1, r[2], r[3]]; })) { // 造型屋頂：與天橋、樓梯開口相接的區段維持平頂
+        const cut = gaps.filter(g => g[1] > r[2] && g[0] < r[3]).sort((a, c) => a[0] - c[0]), M2 = []; for (const g of cut) { const l = M2.at(-1); if (l && g[0] < l[1] + 6) l[1] = Math.max(l[1], g[1]); else M2.push([...g]); }
+        let z = r[2]; for (const g of [...M2, [r[3], r[3]]]) { const e = Math.min(g[0], r[3]); if (e - z > .5) roof(b, M, this.mat, this.rc ??= {}, L.roof, [r[0], r[1], z, e], H, [z, e].filter(v => v > r[2] + .1 && v < r[3] - .1)); if (g[1] > g[0]) for (const c of cells([[r[0], r[1], Math.max(g[0], r[2]), Math.min(g[1], r[3])]], dn)) { this.fill(f, ...c, H + .03, (r[0] + r[1]) / 2); if (!U) b.box(M.roof, c[1] - c[0], .16, c[3] - c[2], (c[0] + c[1]) / 2, H + .15, (c[2] + c[3]) / 2); } z = Math.max(z, g[1]); }
+      }
+      if (plat && L.roof?.[2] && L.roof[0] === 'flat') { const tl = this.tl ??= this.mat({ color: L.roof[2], roughness: .45 }); for (const r of R) for (const [x, e] of [[r[0], -1], [r[1], 1]]) { b.box(tl, 2.6, .12, r[3] - r[2], x - e * 1.1, H + .75, (r[2] + r[3]) / 2, 0, 0, -e * .45); for (let z = r[2] + .3; z < r[3]; z += .6) b.box(tl, 2.6, .1, .12, x - e * 1.1, H + .83, z, 0, 0, -e * .45); } } // 琉璃瓦簷
+      if (canopy && !shaped) for (const r of R) { for (const x of [r[0], r[1]]) b.box(M.steel, .12, .34, r[3] - r[2], x, H + .08, (r[2] + r[3]) / 2); }
+      if (plat && L.post) { const q = L.post.map(c => this.mat({ color: c, roughness: .45 })); for (const d of ds) for (let k = 1, j = 0; k < DOORS_Z.length; k += 2, j++) { const z = (DOORS_Z[k - 1] + DOORS_Z[k]) / 2, x = d.x + d.px * .5; b.box(q[j % q.length], .34, F.h + .1, .42, x, y + F.h / 2, z); this.block(f, x, z, .4, .5); } } // 月台門旁的彩色立柱
       // 開口側板：封住天花板與上層樓板之間的夾層
       if (U) for (const [x0, x1, z0, z1] of dn) { const h = U.y - H, yc = H + h / 2 - .01, xc = (x0 + x1) / 2, zc = (z0 + z1) / 2; for (const x of [x0 - .04, x1 + .04]) { b.box(M.white, .08, h, z1 - z0 + .16, x, yc, zc); b.box(M.steel, .1, .08, z1 - z0 + .16, x, H, zc); } for (const z of [z0 - .04, z1 + .04]) { b.box(M.white, x1 - x0, h, .08, xc, yc, z); b.box(M.steel, x1 - x0, .08, .1, xc, H, z); } }
       // 燈具
       const free = (x, z, r = .5) => inside(F.R, x, z) && !dn.some(h => x > h[0] - r && x < h[1] + r && z > h[2] - r && z < h[3] + r);
       const [X0, X1, Z0, Z1] = [Math.min(...F.R.map(r => r[0])), Math.max(...F.R.map(r => r[1])), Math.min(...F.R.map(r => r[2])), Math.max(...F.R.map(r => r[3]))], W = X1 - X0, nx = Math.max(1, Math.round(W / 3.6));
-      for (let i = 0; i < nx; i++) for (let z = Math.ceil(Z0 / 4) * 4, k = 0; z < Z1 - .5; z += 4, k++) { const x = X0 + W * (i + .5) / nx; if (free(x, z - 1.2) && free(x, z + 1.2)) b.box(M.lamp, F.k === 'plat' ? .3 : .42, .05, 2.4, x, H - .015, z); const x2 = x + W / nx * .36; if (k % 3 === 1 && free(x2, z)) { b.cyl(M.white, .11, .03, x2, H - .012, z, 0, 0, 0, 16); b.cyl(M.frame, .08, .034, x2, H - .014, z, 0, 0, 0, 16); } if (k % 6 === 2 && free(x2, z)) { b.cyl(M.white, .1, .06, x2, H - .03, z, 0, 0, 0, 14); b.add(M.black, new THREE.SphereGeometry(.085, 12, 7, 0, 7, Math.PI / 2, Math.PI / 2), x2, H - .055, z); } if (k % 3 === 2 && free(x2, z)) this.put('vent', x2, H - .02, z, 0, Math.PI / 2); }
+      for (let i = 0; i < nx; i++) for (let z = Math.ceil(Z0 / 4) * 4, k = 0; z < Z1 - .5; z += 4, k++) { const x = X0 + W * (i + .5) / nx; const dy = this.fill(f).drop; if (free(x, z - 1.2) && free(x, z + 1.2) && !lamps(b, M, L.lt, x, H - .015 - dy, z)) b.box(M.lamp, F.k === 'plat' ? .3 : .42, .05, 2.4, x, H - .015, z); const x2 = x + W / nx * .36; if (k % 3 === 1 && free(x2, z)) { b.cyl(M.white, .11, .03, x2, H - .012, z, 0, 0, 0, 16); b.cyl(M.frame, .08, .034, x2, H - .014, z, 0, 0, 0, 16); } if (k % 6 === 2 && free(x2, z)) { b.cyl(M.white, .1, .06, x2, H - .03, z, 0, 0, 0, 14); b.add(M.black, new THREE.SphereGeometry(.085, 12, 7, 0, 7, Math.PI / 2, Math.PI / 2), x2, H - .055, z); } if (k % 3 === 2 && free(x2, z)) this.put('vent', x2, H - .02, z, 0, Math.PI / 2); }
       // 樓梯口護欄
       for (const k of P.K) if (k.hi === f) { const zc = (k.a + k.b) / 2, len = k.b - k.a, rail = (w, d, x, z) => { b.box(M.psdGlass, w || .04, .95, d || .04, x, y + .5, z); p.box(M.pole, w || .06, .06, d || .06, x, y + 1.03, z); b.box(M.steel, w || .1, .1, d || .1, x, y + .05, z); }; for (const e of [-1, 1]) { rail(0, len, k.x + e * (k.hw + .07), zc); const n = Math.ceil(len / 2); for (let j = 0; j <= n; j++) p.box(M.pole, .05, 1, .05, k.x + e * (k.hw + .07), y + .5, k.a + j * len / n); } rail(k.hw * 2, 0, k.x, k.zl - k.q * .05); }
     });
   }
   walls() {
-    const { b, p, M, m, P, out } = this;
-    P.F.forEach((F, f) => { for (const e of this.edges[f]) {
+    const { b, p, M, m, P, out } = this, L = this.S.look;
+    P.F.forEach((F, f) => { const wm = F.k === 'plat' ? m.theme : m.hall; for (const e of this.edges[f]) {
       const y = F.y, H = F.h, x = e.ax === 'x', B = (mt, th, h, l, off, yy, t) => x ? b.box(mt, th, h, l, e.p + e.sg * off, yy, t) : b.box(mt, l, h, th, t, yy, e.p + e.sg * off);
       const track = x && F.k === 'plat' && (P.D.some(d => d.f === f && Math.abs(d.x - e.p) < .02 && d.px === -e.sg) || (this.other && e.sg < 0));
       if (track) continue;
       const cuts = P.E.filter(q => q.f === f && q.ax === e.ax && Math.abs((x ? q.x : q.z) - e.p) < .1 && q.sg === e.sg).map(q => x ? q.z : q.x).sort((u, v) => u - v);
+      const octs = (a, c) => { // 磁磚牆與八角窗（關渡、竹圍）
+        const w = c - a, n = Math.max(1, Math.round(w / 4)), s = w / n, r = .8, vy = y + 1.65; for (let k = 0; k < n; k++) { const t = a + (k + .5) * s, sh = new THREE.Shape(); sh.moveTo(-s / 2, 0); sh.lineTo(s / 2, 0); sh.lineTo(s / 2, H); sh.lineTo(-s / 2, H); const ho = new THREE.Path(); for (let i = 0; i < 8; i++) { const g = Math.PI / 8 + i * Math.PI / 4; ho[i ? 'lineTo' : 'moveTo'](r * Math.cos(g), 1.65 + r * Math.sin(g)); } if (s > 2.4) sh.holes.push(ho);
+          const G = new THREE.ShapeGeometry(sh); if (x) G.rotateY(Math.PI / 2); const G2 = G.clone(); G2.index.array.reverse(); G2.computeVertexNormals(); for (const [g, o] of [[G, .03], [G2, .02]]) b.add(m.theme, g, x ? e.p + e.sg * o : t, y, x ? t : e.p + e.sg * o);
+          if (s > 2.4) { for (let i = 0; i < 8; i++) { const g = i * Math.PI / 4, l = 2 * r * Math.sin(Math.PI / 8) + .06, q = r * Math.cos(Math.PI / 8); x ? b.box(M.dark, .16, .08, l, e.p, vy + q * Math.sin(g), t + q * Math.cos(g), Math.PI / 2 - g) : b.box(M.dark, l, .08, .16, t + q * Math.cos(g), vy + q * Math.sin(g), e.p, 0, 0, Math.PI / 2 + g); } for (const v of [-.36, 0, .36]) { B(M.green2, .04, .04, 1.4, 0, vy + v, t); B(M.green2, .04, 1.4, .04, 0, vy, t + v); } }
+        }
+        B(M.dark, .02, .15, w, -.012, y + .075, (a + c) / 2);
+      };
       const seg = (a, c, y0) => {
         const w = c - a, t = (a + c) / 2; if (w < .02) return;
-        if (F.wall === 'glass' || (out && F.k === 'plat' && F.wall === 'back')) { const hh = F.k === 'plat' ? Math.min(H, 2.9) : H; B(m.theme, .12, 1.05, w, .06, y + .525, t); B(M.psdGlass, .03, hh - 1.15, w, .06, y + 1.05 + (hh - 1.15) / 2, t); B(M.steel, .1, .1, w, .06, y + hh - .05, t); const n = Math.max(1, Math.round(w / 2.4)); for (let k = 0; k <= n; k++) B(M.steel, .1, H, .07, .06, y + H / 2, a + k * w / n); if (hh < H) B(M.steel, .1, .1, w, .06, y + H - .05, t); return; }
+        const til = L.pat === 'tile' && out && F.k === 'plat' && F.wall === 'back'; if (til && L.oct && x && !y0 && Math.abs(t) < PL) return octs(a, c);
+        if (F.wall === 'glass' || (!til && out && F.k === 'plat' && F.wall === 'back')) { const hh = F.k === 'plat' ? Math.min(H, 2.9) : H; B(m.hall, .12, 1.05, w, .06, y + .525, t); B(M.psdGlass, .03, hh - 1.15, w, .06, y + 1.05 + (hh - 1.15) / 2, t); B(m.fr, .1, .1, w, .06, y + hh - .05, t); const n = Math.max(1, Math.round(w / 2.4)); for (let k = 0; k <= n; k++) B(m.fr, .1, H, .07, .06, y + H / 2, a + k * w / n); if (hh < H) B(m.fr, .1, .1, w, .06, y + H - .05, t); return; }
         if (F.wall === 'none' && out) { B(M.psdGlass, .03, 1, w, .06, y + .55, t); B(M.steel, .1, .08, w, .06, y + 1.1, t); B(m.inner, .12, .3, w, .06, y + .15, t); return; }
-        B(F.wall === 'none' ? m.inner : m.theme, .14, H - y0, w, .07, y + y0 + (H - y0) / 2, t);
+        B(F.wall === 'none' ? m.inner : wm, .14, H - y0, w, .07, y + y0 + (H - y0) / 2, t);
         if (!y0) { B(M.dark, .02, .15, w, -.012, y + .075, t); if (F.wall === 'theme') { B(M.blue, .02, .26, w, -.012, y + 2.62, t); for (let k = a + 1.2; k < c - .5; k += 2.4) B(M.frame, .012, 2.45, .014, -.007, y + 1.26, k); } }
       };
       let l = e.a; for (const c of cuts) { seg(l, c - EW / 2, 0); seg(Math.max(l, c - EW / 2), Math.min(e.b, c + EW / 2), F.wall === 'glass' ? 0 : EH); l = c + EW / 2; } seg(l, e.b, 0);
@@ -148,17 +165,17 @@ export class GStation {
   }
   // 月台門
   doorsBuild() {
-    const { b, M, P, full } = this, g = this.group, F = [...P.D.map(d => ({ ...d })), ...(this.other ? P.D.map(d => ({ ...d, d: 'o' + d.d, x: -d.x, px: 1 })) : [])], n = DOORS_Z.length; this.sets = {}; const H = full ? 2.2 : 1.3;
+    const { b, M, P, full } = this, g = this.group, F = [...P.D.map(d => ({ ...d })), ...(this.other ? P.D.map(d => ({ ...d, d: 'o' + d.d, x: -d.x, px: 1 })) : [])], n = DOORS_Z.length; this.sets = {}; const PS = this.m.psd, H = full ? 2.2 : 1.3;
     for (const { d, f, x, y, px } of F) {
       const gx = x + px * .14, D = -px;
       for (let k = 0; k <= n; k++) {
         const a = k ? DOORS_Z[k - 1] + .85 : -PL + .1, c = k < n ? DOORS_Z[k] - .85 : PL - .1, w = c - a, z = (a + c) / 2; if (w < .05) continue;
-        b.box(M.steel, .16, .34, w, gx, y + .17, z); if (w > .7) b.box(M.psdGlass, .03, H - .5, w - .5, gx, y + .34 + (H - .5) / 2, z);
-        for (const v of [.37, H - .13]) b.box(M.frame, .07, .07, Math.max(.1, w - .3), gx, y + v, z); for (const q of [0, -1, 1]) b.box(M.frame, .07, H - .4, .06, gx, y + .34 + (H - .5) / 2, z + q * Math.max(0, w / 2 - .33)); for (const e of [a + .13, c - .13]) b.box(M.steel, .22, H - .05, .26, gx, y + (H - .05) / 2, e);
+        b.box(PS, .16, .34, w, gx, y + .17, z); if (w > .7) b.box(M.psdGlass, .03, H - .5, w - .5, gx, y + .34 + (H - .5) / 2, z);
+        for (const v of [.37, H - .13]) b.box(M.frame, .07, .07, Math.max(.1, w - .3), gx, y + v, z); for (const q of [0, -1, 1]) b.box(M.frame, .07, H - .4, .06, gx, y + .34 + (H - .5) / 2, z + q * Math.max(0, w / 2 - .33)); for (const e of [a + .13, c - .13]) b.box(PS, .22, H - .05, .26, gx, y + (H - .05) / 2, e);
         if (!full) { b.box(M.cap, .25, .09, w, gx, y + H, z); for (const e of [a + .13, c - .13]) b.box(M.cap, .27, .13, .3, gx, y + H + .02, e); }
         if (w > 2.4 && k % 2) this.put('psdMap', x + px * .25, y + (full ? 1.5 : .98), z, px * Math.PI / 2);
       }
-      if (full) { b.box(M.steel, .3, 1, PL * 2, gx, y + 2.7, 0); b.box(M.cap, .31, .1, PL * 2, gx, y + 2.24, 0); }
+      if (full) { b.box(PS, .3, 1, PL * 2, gx, y + 2.7, 0); b.box(M.frame, .31, .1, PL * 2, gx, y + 2.24, 0); }
       for (const [k, z] of DOORS_Z.entries()) { for (const q of [-1, 1]) { b.box(M.line, 1.1, .005, .07, x + px * 1.62, y + .003, z + q * .95); b.box(M.line, .8, .005, .07, x + px * 2.42, y + .003, z + q * 1.23, 0, D * q * .78); b.box(M.line, .9, .005, .07, x + px * 1.52, y + .003, z + q * 1.6); } if (k % 6 === 3) this.put('liftFloor', x + px * 1.5, y + .008, z, k < n / 2 ? Math.PI / 2 : -Math.PI / 2, -Math.PI / 2); if (k % 4 === 1) this.put('priority', x + px * 2.35, y + .008, z + 1.9, px * Math.PI / 2, -Math.PI / 2); }
       const src = GStation.leafs ??= {}, key = full ? 1 : 0; src[key] ??= (() => { const h = full ? 2.12 : 1.24, q = new Batch(); q.box(M.steel, .06, .42, .84, 0, .23, 0); for (const e of [-1, 1]) q.box(M.frame, .062, h - .04, .05, 0, h / 2 + .02, e * .395); q.box(M.frame, .062, .05, .84, 0, h, 0).box(M.psdGlass, .02, h - .5, .76, 0, .44 + (h - .5) / 2, 0); const o = q.build(); o.traverse(c => c.geometry && (c.geometry.shared = true)); return o; })();
       const inst = (geo, mt, c) => { const o = new THREE.InstancedMesh(geo, mt, c); o.frustumCulled = false; g.add(o); return o; }, leaf = src[key].children.map(c => { const o = inst(c.geometry, c.material, n * 2); o.renderOrder = c.renderOrder; return o; });
@@ -188,10 +205,10 @@ export class GStation {
     for (const s of [-1, 1]) at(M.steel, .1, H, .24, s * W / 2, y + H / 2, 0); at(M.steel, W, .1, .24, 0, y + H, 0); at(M.shutter, W - .1, .16, .1, 0, y + H - .14, .15);
     const lit = this.out ? M.warm : M.lamp;
     if (v === 0) { // 平面出口
-      at(m.floor, W, .2, 3.6, 0, y - .1, 1.8); at(m.ceil, W, .06, 3.6, 0, y + H + .06, 1.8); for (const s of [-1, 1]) { at(M.psdGlass, .03, H, 3.6, s * W / 2, y + H / 2, 1.8); at(M.steel, .08, H, .08, s * W / 2, y + H / 2, 3.56); at(M.psdGlass, W / 2 - .06, H - .35, .03, s * W / 4, y + (H - .35) / 2, 3.5); at(M.steel, .05, .5, .06, s * .1, y + 1.1, 3.44); at(M.steel, W / 2 - .06, .08, .05, s * W / 4, y + .05, 3.5); } at(M.steel, W, .34, .1, 0, y + H - .17, 3.5); at(M.blue, W + .6, .5, .12, 0, y + H + .35, 3.7); at(M.lamp, .9, .04, 2, 0, y + H + .02, 1.7);
+      at(m.floor, W, .2, 3.6, 0, y - .1, 1.8); at(this.fill(0).mat, W, .06, 3.6, 0, y + H + .06, 1.8); for (const s of [-1, 1]) { at(M.psdGlass, .03, H, 3.6, s * W / 2, y + H / 2, 1.8); at(M.steel, .08, H, .08, s * W / 2, y + H / 2, 3.56); at(M.psdGlass, W / 2 - .06, H - .35, .03, s * W / 4, y + (H - .35) / 2, 3.5); at(M.steel, .05, .5, .06, s * .1, y + 1.1, 3.44); at(M.steel, W / 2 - .06, .08, .05, s * W / 4, y + .05, 3.5); } at(M.steel, W, .34, .1, 0, y + H - .17, 3.5); at(M.blue, W + .6, .5, .12, 0, y + H + .35, 3.7); at(M.lamp, .9, .04, 2, 0, y + H + .02, 1.7);
     } else { // 樓梯與電扶梯
       const n = 26, dy = .17 * v, L = n * .32, A = v * Math.atan2(.17, .32), yc = y + v * n * .17 / 2, l = Math.hypot(L, n * .17), end = 3.2 + L + 1.6, ye = y + v * n * .17, gl = this.out;
-      at(m.floor, W, .2, 3.3, 0, y - .1, 1.6); at(m.ceil, W, .06, 3.3, 0, y + H + .1, 1.6); at(M.lamp, .9, .04, 2, 0, y + H + .06, 1.6);
+      at(m.floor, W, .2, 3.3, 0, y - .1, 1.6); at(this.fill(0).mat, W, .06, 3.3, 0, y + H + .1, 1.6); at(M.lamp, .9, .04, 2, 0, y + H + .06, 1.6);
       for (let k = 0; k < n; k++) { const h = y + dy * (k + (v > 0 ? 1 : 1)), q = 3.36 + k * .32; at(m.floor, W * .52, .2, .34, -W * .22, h - .1, q); at(M.yellow, W * .52, .006, .02, -W * .22, h + .003, q - v * .14); at(M.step, W * .34, .2, .34, W * .3, h - .1, q); }
       for (const s of [.1, .5]) { at(M.escal, .1, .55, l, W * s - (s > .2 ? .07 : 0), yc + .28, 3.2 + L / 2, A); at(M.psdGlass, .02, .5, l, W * s - (s > .2 ? .07 : 0), yc + .78, 3.2 + L / 2, A); at(M.rubber, .09, .07, l + .5, W * s - (s > .2 ? .07 : 0), yc + 1.05, 3.2 + L / 2, A); } at(M.pole, .04, .04, l, -W / 2 + .12, yc + .95, 3.2 + L / 2, A);
       for (const s of [-1, 1]) { at(gl ? M.psdGlass : m.inner, gl ? .03 : .1, H, 3.3, s * (W / 2 + .05), y + H / 2, 1.65); at(gl ? M.psdGlass : m.inner, gl ? .03 : .1, H + .5, l + .4, s * (W / 2 + .05), yc + H / 2, 3.2 + L / 2, A); if (gl) { at(M.concrete, .12, .5, l + .3, s * (W / 2 + .05), yc - .12, 3.2 + L / 2, A); at(M.steel, .08, .1, l + .3, s * (W / 2 + .05), yc + H, 3.2 + L / 2, A); } at(gl ? M.psdGlass : m.inner, gl ? .03 : .1, H + .2, 1.8, s * (W / 2 + .05), ye + H / 2, end - .75); }
@@ -218,7 +235,7 @@ export class GStation {
     P.F.forEach((F, f) => {
       const y = F.y, [X0, X1, Z0, Z1] = [Math.min(...F.R.map(r => r[0])), Math.max(...F.R.map(r => r[1])), Math.min(...F.R.map(r => r[2])), Math.max(...F.R.map(r => r[3]))], busy = (x, z, r) => P.K.some(k => (k.lo === f || k.hi === f) && Math.abs(x - k.x) < k.hw + r && z > k.a - r - 1.2 && z < k.b + r + 1.2) || P.V.some(v => v.fs.includes(f) && Math.abs(x - v.x) < 1.2 + r && Math.abs(z - v.z) < 2.6 + r) || P.G.some(q => q.f === f && Math.abs(q.z - z) < 2.6 + r) || P.E.some(q => q.f === f && Math.hypot(q.x - x, q.z - z) < 2.8 + r) || !inside(F.R, x, z);
       if (F.wall !== 'none' && F.k !== 'bridge') { for (let z = Z0 + 8, k = 0; z < Z1 - 4; z += 15, k++) { wall(f, z, .7, (x, c, i, r, yy) => { if (this.out && F.k === 'plat') return; this.put('ad' + ((this.i + k) & 3), x + i * .03, yy + 1.45, c, r); }); if (k % 2) wall(f, z + 4, .5, (x, c, i, r, yy) => this.put('hydrant', x + i * .02, yy + 1, c, r)); } }
-      const H = F.h, col = (x, z, w) => { if (L.col[0] === 'round') { p.cyl(m.col, w / 2, H, x, y + H / 2, z, 0, 0, 0, 28); b.cyl(M.dark, w / 2 + .02, .14, x, y + .07, z, 0, 0, 0, 28); b.cyl(M.blue, w / 2 + .005, .1, x, y + 2.5, z, 0, 0, 0, 28); } else { p.box(m.col, w, H, w, x, y + H / 2, z); b.box(M.dark, w + .03, .14, w + .03, x, y + .07, z); b.box(M.blue, w + .01, .1, w + .01, x, y + 2.5, z); } this.block(f, x, z, w + .1, w + .1); };
+      const H = F.h, col = (x, z, w) => { if (L.col[0] === 'round') { p.cyl(m.col, w / 2, H, x, y + H / 2, z, 0, 0, 0, 28); b.cyl(M.dark, w / 2 + .02, .14, x, y + .07, z, 0, 0, 0, 28); b.cyl(m.ring, w / 2 + .005, L.col[2] ? .22 : .1, x, y + 2.5, z, 0, 0, 0, 28); if (L.col[2]) b.cyl(m.ring, w / 2 + .005, .22, x, y + 1.15, z, 0, 0, 0, 28); } else { p.box(m.col, w, H, w, x, y + H / 2, z); b.box(M.dark, w + .03, .14, w + .03, x, y + .07, z); b.box(M.blue, w + .01, .1, w + .01, x, y + 2.5, z); } this.block(f, x, z, w + .1, w + .1); };
       if (F.k === 'plat' && F.wall === 'none') { // 島式月台：柱、長椅、滅火器箱
         let k = 0; for (let z = -PL + 4.5; z < PL - 3; z += 9) { if (busy(0, z, .6)) { if (!busy(3.3, z, .4)) for (const e of [-1, 1]) if (P.K.some(q => Math.abs(q.x) > .5)) continue; continue; } k++; if (L.col[0] !== 'none') { col(0, z, .75); for (const d of [-1, 1]) (this.cno ??= []).push([d * .4, y + 1.75, z, d * Math.PI / 2]); } if (!busy(0, z + 4.4, 1.3) && z + 6 < PL) this.bench(f, 0, z + 4.4, 0); if (k % 3 === 1 && !busy(0, z + 1, .4)) this.ext(f, 0, z + .85); }
         for (const e of [-1, 1]) for (let z = -PL + 9; z < PL - 6; z += 18) if (busy(0, z, .6) && !busy(e * 3.4, z, .2)) { /* 樓梯旁保留走道 */ }
@@ -239,7 +256,7 @@ export class GStation {
     this.pids = {}; const bw = Math.min(23.5, PL * 2 / Math.max(2, Math.round(PL * 2 / 23.5))), nb = Math.round(PL * 2 / bw);
     for (const { d, f, x, y, px } of P.D) {
       const T = terminal(d), last = T.i === this.i, left = px * d < 0;
-      const band = sign(bw, .5, 88, (c, w, h) => { c.fillStyle = LINE_COLOR; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = LINE_TEXT; c.textBaseline = 'middle'; for (const k of [0, 1]) { const x0 = k * w / 2; c.textAlign = 'left'; c.lineWidth = 3; if (!last) { c.font = `bold 38px ${EN}`; c.fillText(left ? '←' : '→', left ? x0 + 40 : x0 + w * .29 - 60, h / 2); const a = left ? x0 + 96 : x0 + 30; fit(c, '往 ' + T.zh, a, h * .36, w * .19, 24); fit(c, 'To ' + T.en, a, h * .76, w * .19, 13, 'bold', EN); } else { fit(c, '終點站　本月台不提供搭乘', x0 + 40, h / 2, w * .26, 24); } const sx = x0 + w * .3; badge(c, S.code, sx, h / 2, 38, 'rgba(0,0,0,.28)'); c.fillStyle = LINE_TEXT; c.textAlign = 'left'; fit(c, S.zh, sx + 30, h * .36, 230, 26); fit(c, S.en, sx + 30, h * .78, 230, 12, 'bold', EN); } });
+      const band = sign(bw, .5, 88, (c, w, h) => { if (L.psd && !(RUBBER && S.i < 12)) return creamBand(c, w, h, S, T, last, left); c.fillStyle = LINE_COLOR; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = LINE_TEXT; c.textBaseline = 'middle'; for (const k of [0, 1]) { const x0 = k * w / 2; c.textAlign = 'left'; c.lineWidth = 3; if (!last) { c.font = `bold 38px ${EN}`; c.fillText(left ? '←' : '→', left ? x0 + 40 : x0 + w * .29 - 60, h / 2); const a = left ? x0 + 96 : x0 + 30; fit(c, '往 ' + T.zh, a, h * .36, w * .19, 24); fit(c, 'To ' + T.en, a, h * .76, w * .19, 13, 'bold', EN); } else { fit(c, '終點站　本月台不提供搭乘', x0 + 40, h / 2, w * .26, 24); } const sx = x0 + w * .3; badge(c, S.code, sx, h / 2, 38, 'rgba(0,0,0,.28)'); c.fillStyle = LINE_TEXT; c.textAlign = 'left'; fit(c, S.zh, sx + 30, h * .36, 230, 26); fit(c, S.en, sx + 30, h * .78, 230, 12, 'bold', EN); } });
       const by = this.full ? y + 2.74 : this.top(f) - .42, bx = this.full ? x + px * .32 : x + px * .3; for (let k = 0; k < nb; k++) put(k ? dup(band) : band, bx, by, (k - (nb - 1) / 2) * bw, px * Math.PI / 2); if (!this.full) { b.box(M.dark, .05, .54, PL * 2, x + px * .26, by, 0); }
       for (let k = 0; k < CARS; k++) { const nd = DOOR_Z.length, a = decal('carNo' + k, .25, .25, 512, (c, w) => { c.fillStyle = LINE_COLOR; c.fillRect(0, 0, w, w); c.fillStyle = LINE_TEXT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold 34px ${FONT}`; c.fillText('車廂', 42, 46); c.font = `22px ${EN}`; c.fillText('Car', 42, 86); c.font = `bold 84px ${EN}`; c.fillText(k + 1, 96, 68); }); place(g, a, DOORS_Z.slice(k * nd, k * nd + nd).map(z => [x + px * .255, y + (this.full ? 1.95 : 1.1), z + .98, px * Math.PI / 2])); }
       // 到站顯示器
@@ -248,7 +265,7 @@ export class GStation {
       this.setPids(d, null);
       // 出口與轉乘指標
       const ex = P.E.filter(e => e.no).map(e => e.no), hang = sign(3, .42, 220, (c, w, h) => { c.fillStyle = '#121517'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffcf1f'; c.font = `bold 36px ${FONT}`; c.fillText('出口', 16, 34); c.font = `bold 20px ${EN}`; c.fillText('Exit', 16, 70); let q = 108; for (const e of uq2(ex).slice(0, 8)) { c.fillStyle = '#ffcf1f'; roundRect(c, q, 22, 42, 48, 6); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.length > 1 ? 20 : 30}px ${EN}`; c.fillText(e, q + 21, 48); c.textAlign = 'left'; q += 48; } q += 10; for (const k of S.transfers) { if (q > w - 60) break; const t = TRANSFERS[k]; c.fillStyle = t.color; roundRect(c, q, 20, 52, 52, 8); c.fill(); c.fillStyle = DARK_TEXT.has(k) ? '#222' : '#fff'; c.textAlign = 'center'; c.font = `bold ${k.length > 1 ? 21 : 32}px ${EN}`; c.fillText(k, q + 26, 48); c.textAlign = 'left'; q += 60; } if (q < w - 130) { c.fillStyle = '#fff'; fit(c, S.zh.replace(/站$/, '') + '站', q, 48, w - q - 10, 32); } });
-      const ks = P.K.filter(k => k.lo === f || k.hi === f); let j = 0; const hung = []; for (const k of ks) { const z = k.lo === f ? k.zl - k.q * 2.6 : k.zh + k.q * 2.6, X = clamp(k.x, x + px * 4.2, x + px * 4.2); if (Math.abs(z) > PL - 1 || hung.some(q => Math.abs(q[0] - X) < 3.3 && Math.abs(q[1] - z) < 5)) continue; hung.push([X, z]); for (const r of [0, Math.PI]) put(j++ ? dup(hang) : hang, X, this.top(f) - .55, z + (r ? -.022 : .022), r); b.box(M.frame, 3.06, .48, .036, X, this.top(f) - .55, z); for (const e of [-1.2, 1.2]) b.cyl(M.dark, .014, .4, X + e, this.top(f) - .15, z, 0, 0, 0, 6); }
+      const ks = P.K.filter(k => k.lo === f || k.hi === f); let j = 0; const hung = this.hung ||= []; for (const k of ks) { const z = k.lo === f ? k.zl - k.q * 2.6 : k.zh + k.q * 2.6, X = clamp(k.x, x + px * 4.2, x + px * 4.2); if (Math.abs(z) > PL - 1 || hung.some(q => q[2] === f && Math.abs(q[0] - X) < 3.3 && Math.abs(q[1] - z) < 5)) continue; hung.push([X, z, f]); for (const r of [0, Math.PI]) put(j++ ? dup(hang) : hang, X, this.top(f) - .55, z + (r ? -.022 : .022), r); b.box(M.frame, 3.06, .48, .036, X, this.top(f) - .55, z); for (const e of [-1.2, 1.2]) b.cyl(M.dark, .014, .4, X + e, this.top(f) - .15, z, 0, 0, 0, 6); }
     }
     // 他線月台標示
     if (this.other) for (const { d, f, x, y } of P.D) { const o = this.other, s = sign(6, .5, 100, (c, w, h) => { c.fillStyle = o.color; c.fillRect(0, 0, w, h); c.fillStyle = DARK_TEXT.has(P.other) ? '#1c1c1c' : '#fff'; c.textBaseline = 'middle'; c.textAlign = 'center'; fit(c, o.zh + '月台　' + o.en, w / 2, h / 2, w - 20, 32); }); for (let k = 0; k < 6; k++) put(k ? dup(s) : s, -x + .3, this.top(f) - .42, (k - 2.5) * PL / 3, Math.PI / 2); }
