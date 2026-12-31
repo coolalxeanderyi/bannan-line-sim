@@ -1,12 +1,9 @@
-// 各站截圖（月台、樓梯口、穿堂層）：node tools/looks.mjs <輸出資料夾> <站序,站序,...>
-import { open } from './lib.mjs'; const [, , out, list] = process.argv, { p, errs, close } = await open({ viewport: { width: 640, height: 380 } });
-await p.addStyleTag({ content: '#toast,#caption,#joy,#rideBtns{display:none!important}' });
-for (const i of list.split(',').map(Number)) for (let v = 0; v < 3; v++) {
-  await p.evaluate(([i, v]) => { const S = __sim; if (!v) S.start({ mode: 'ride', from: i, dir: i === 22 ? -1 : 1 }); const g = S.G, Y = S.lay(), q = Y.stairs[Math.min(1, Y.stairs.length - 1)], face = d => d < 0 ? 0 : Math.PI; g.inPaid = true; g.wait = { 1: 99, '-1': 99 };
-    if (v === 0) { g.level = 'platform'; g.p.set(3, 1.1, q.zf - q.q * 11); S.look.yaw = face(q.q) + q.q * -.2; } // 往樓梯方向看
-    if (v === 1) { g.level = 'concourse'; const G = Y.gates[0]; g.p.set(-3, 5.9, G.z + G.out * 11); S.look.yaw = face(-G.out) + G.out * .12; }
-    if (v === 2) { g.level = 'concourse'; const h = Y.holes[Math.min(1, Y.holes.length - 1)]; g.p.set(6.6, 5.9, h.a - 7); S.look.yaw = Math.PI - .4; }
-    S.look.pitch = v === 2 ? -.18 : .02; S.tick(.02); }, [i, v]);
-  await p.waitForTimeout(260); await p.screenshot({ path: `${out}/s${String(i).padStart(2, '0')}_${v}.png` });
+// 逐站截圖：LINE=R node tools/looks.mjs 輸出資料夾 [起] [迄]。每站：各層月台、大廳、出口
+import { open } from './lib.mjs'; import fs from 'node:fs'; const [out, a = 0, z = 99] = process.argv.slice(2), L = process.env.LINE || 'BL'; fs.mkdirSync(out, { recursive: true });
+const { p, errs, close } = await open({ viewport: { width: 480, height: 270 } }); await p.addStyleTag({ content: 'body>*:not(#view){display:none!important}' });
+const N = await p.evaluate(() => __sim.STATIONS.map(s => s.code));
+for (let i = +a; i < Math.min(N.length, +z); i++) {
+  const v = await p.evaluate(i => { const S = __sim; S.start({ mode: 'ride', from: i, dir: 1 }); const G = S.G, st = S.world.station(i); G.wait = { 1: 1e9, '-1': 1e9 }; if (!st.generic) return [['hall'], ['exit'], ['plat']].map(x => x[0]); const l = ['hall', 'exit']; st.P.D.forEach((d, k) => l.push('p' + k)); if (st.P.K[0]) l.push('stair'); return l; }, i);
+  for (const w of v) { await p.evaluate(([i, w]) => { const S = __sim, G = S.G, st = S.world.station(i), k = S.look; k.pitch = -.03; if (w === 'exit') { k.yaw += Math.PI; k.pitch = 0; } if (st.generic) { const P = st.P; if (w[0] === 'p') { const D = P.D[+w[1]]; G.c = { f: D.f, on: null }; G.p.set(D.x + D.px * 2, D.y, S.DOORS_Z.at(-1) - 1); k.yaw = D.px * .3; } if (w === 'stair') { const K = P.K[P.K.length - 1]; G.c = { f: K.lo, on: null }; G.p.set(K.x + (K.x > 0 ? -.6 : .6), P.F[K.lo].y, K.zl - K.q * 5); k.yaw = K.q > 0 ? Math.PI : 0; k.pitch = .1; } } else if (w === 'plat') { G.level = 'platform'; G.p.set(3.2, 1.1, 60); k.yaw = -.2; } S.tick(.02); }, [i, w]); await p.waitForTimeout(60); await p.screenshot({ path: `${out}/${N[i]}_${w}.png` }); }
 }
-console.log(errs.join('\n')); await close();
+console.log(L, a, z, errs.slice(0, 3).join('\n')); await close();

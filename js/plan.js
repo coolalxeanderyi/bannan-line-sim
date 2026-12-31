@@ -65,7 +65,7 @@ export function plan(S) {
     }
     for (let i = 1; i < hb.length; i++) { hb.sort((a, b) => a[2] - b[2]); if (hb[i][2] < hb[i - 1][3]) { hb[i - 1][3] = hb[i][3]; hb.splice(i--, 1); } } // 相連的合併
     for (const r of hb) {
-      const inR = z => z >= r[2] - 3 && z <= r[3] + 3, its = [...P.K.map(k => [k.a, k.b]), ...P.V.map(u => [u.z - 1.3, u.z + 1.3])].filter(i => inR(i[0])), here = names.filter(e => inR(Z(e[1])) || hb.length === 1), lo = here.filter(e => Z(e[1]) >= (r[2] + r[3]) / 2), hi = here.filter(e => !lo.includes(e));
+      const inR = z => z >= r[2] - 3 && z <= r[3] + 3, its = [...P.K.map(k => [k.a, k.b]), ...P.V.map(u => [u.z - 1.3, u.z + 1.3])].filter(i => inR(i[0])), here = names.filter(e => inR(Z(e[1])) || hb.length === 1), lo = here.filter(e => Z(e[1]) >= (r[2] + r[3]) / 2), hi = here.filter(e => !lo.includes(e)); if (!here.length) lo.push(['', 0]); // 圖面未標出口編號的獨立大廳
       for (const [sg, list, lab] of [[1, lo, P.lb[0]], [-1, hi, P.lb[1]]]) {
         if (!list.length) continue; const edge = Math.max(...its.map(i => sg > 0 ? i[1] : -i[0]));
         if ((sg > 0 ? r[3] : -r[2]) < edge + 12) { if (sg > 0) r[3] = edge + 13; else r[2] = -edge - 13; }
@@ -93,9 +93,9 @@ export function plan(S) {
     if (C === 'O02' || C === 'BL06') hall = floor(up + 4.9, 'hall', '大廳層', [[-10, 6, -PL - 1, PL + 1]], 3.1, 'theme');
     const pass = C === 'O13' ? floor(up + 4.9, 'mid', '連通道層', [[x0, sx, PL + 1, st + 8]], 3, 'theme') : -1;
     const A = { O02: { 3: hall, 4: u, 5: b }, BL06: { 1: hall, 2: u, 3: b }, O03: { 1: u, 2: b }, O13: { 1: pass, 2: u, 4: b }, Y12: { 0: u, 1: b, 2: hall }, Y13: { 0: u, 1: b }, Y14: { 0: u, 1: b } }[C], ok = q => A[q[3]] != null && A[q[4]] != null && q[3] !== q[4];
-    const L = uniq([...R.lk.filter(q => ok(q) && !(C === 'O13' && q[3] === 1)).map(q => { const lo = A[q[4]], hi = A[q[3]]; return link(q[0] === 'E' ? 'E' : q[0] === 'S' ? 'S' : 'C', lo === b && hi === u ? -5.7 : -2.3, lo, hi, clamp((Z(q[1]) + Z(q[2])) / 2, 14 - PL, PL - 14), dirOf(q[1], q[2])); })]);
+    const L = uniq([...R.lk.filter(q => ok(q) && !(C === 'O13' && q[3] === 1)).map(q => { const lo = A[q[4]], hi = A[q[3]]; return link(q[0] === 'E' ? 'E' : q[0] === 'S' ? 'S' : 'C', lo === b && hi === u ? -6 : -2.1, lo, hi, clamp((Z(q[1]) + Z(q[2])) / 2, 14 - PL, PL - 14), dirOf(q[1], q[2])); })]);
     const fs = [hall, b, u].filter(v => v != null).sort((p, q) => P.F[p].y - P.F[q].y); L.push(lift(-7.2, fs, Z(R.lf.find(v => ok([0, 0, 0, v[1], v[2]]))?.[0] ?? .5)));
-    const col = x => L.filter(l => l.fs || l.x === x); for (let k = 0; k < 6; k++) { spread(col(-5.7), PL - 6); spread(col(-2.3), PL - 6); } place(L);
+    const col = x => L.filter(l => l.fs || l.x === x); for (let k = 0; k < 6; k++) { spread(col(-6), PL - 6); spread(col(-2.1), PL - 6); } place(L);
     const T = 3.2; track(1, T, 0, -1); track(-1, T, 0, -1); P.T[C === 'O13' || C[0] === 'Y' ? -1 : 1].y = 6.4;
     if (strip != null) {
       H = strip ? u : b; P.F[H].R.push([x0, sx, PL, st]); P.F[H].strip = PL; gate(H, PL + 5, x0, sx, 1);
@@ -115,7 +115,7 @@ export function plan(S) {
       const r = P.F[h].R[0]; r[3] = Math.max(PL, mx + 19); r[2] = Math.min(...P.K.map(k => k.a), ...P.V.map(v => v.z)) - 5; gate(h, mx + 4, r[0], r[1], 1); const v = R.nf.length > 2 ? -1 : 0; exits(h, [r[0], r[1], mx + 5.5, r[3]], names.map(e => e[0]), v, P.lb[0], 1); eqs(h, f => r[2] + 3 + f * (r[3] - r[2] - 6)); P.gy = v ? -9.4 : y - .1;
     } else if (ty === 'SO') {
       const p = plat(1.1), st = PL + 25, gd = CARS === 6 && S.raw.c[0] === 'R'; let zb = 0;
-      P.F[p].strip = PL; const hs = R.hs.filter(d => sides.includes(d));
+      P.F[p].strip = PL; const hs = (R.hs || [1]).filter(d => sides.includes(d));
       for (const d of hs) { const [a, b] = rects(d); P.F[p].R.push(d > 0 ? [a + .7, b + 3, PL, st] : [a - 3, b - .7, PL, st]); }
       if (!single) {
         const y = 6.1, fz = clamp(zs(sd.find(q => q[2] > .06 && q[2] < .94)?.[2] ?? .5), -lim + 14, lim - 14); zb = q0 * Math.min(Math.abs(fz), PL * .3);
@@ -133,12 +133,12 @@ export function plan(S) {
       }
       if (two) { const ex = names.map(e => e[0]); sides.forEach(d => { const r = P.F[h].R[d > 0 ? 0 : 1], left = d === R.lh, its = P.K.filter(k => k.hi === h && k.x * d > 0).map(k => k.b).concat(P.V.filter(v => v.x * d > 0).map(v => v.z + 1.3)), zg = Math.min(Math.max(...its) + 4, PL - 11); r[2] = Math.min(...P.K.filter(k => k.hi === h && k.x * d > 0).map(k => k.a), ...P.V.map(v => v.z)) - 6; gate(h, zg, r[0], r[1], 1); exits(h, [r[0], r[1], zg + 1.5, r[3]], [ex[left ? 0 : 1]], 1, P.lb[left ? 0 : 1], 1); }); }
       else hallEnds(h, 0, 0, 1);
-      eqs(h); P.gy = null;
+      eqs(h); P.gy = under ? null : -8;
     }
   }
   // 月台門所在邊緣：每個方向一條，K 型另一側為他線
   for (const d of [1, -1]) { const t = P.T[d]; const f = P.F.find(q => q.k === 'plat' && Math.abs(q.y - (t.y + 1.1)) < .1); P.D.push({ d, f: f.i, x: t.x + t.px * EDGE, y: f.y, px: t.px }); }
-  if (P.single) P.D.length = 1;
+  if (P.single) P.D = [P.D.find(q => q.d === -1)]; // 單線：兩個方向共用同一座月台
   const g = P.G[0]; P.start = { f: g.f, x: (g.x0 + g.x1) / 2 + 1, z: g.z + g.out * 5, yaw: g.out > 0 ? 0 : Math.PI };
   P.half = Math.max(...P.F.flatMap(f => f.R.flatMap(r => [r[3], -r[2]]))) + 1;
   return P;

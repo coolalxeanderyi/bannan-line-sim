@@ -1,0 +1,14 @@
+// 逐站檢查動線：LINE=R node tools/reach.mjs。以遊戲的碰撞判定搜尋，確認進站後走得到每一道月台門與每部電梯的各層門口，且能回到閘門外
+import { open } from './lib.mjs'; const { p, errs, close } = await open({ viewport: { width: 200, height: 120 } });
+const r = await p.evaluate(() => { const S = __sim, out = []; const h = .3;
+  for (let i = 0; i < S.STATIONS.length; i++) { const st = S.world.station(i); if (!st.generic) continue; const P = st.P, miss = [];
+    const flood = (f, x, z) => { const seen = new Set(), k = (f, x, z) => f + ',' + Math.round(x / h) + ',' + Math.round(z / h), q = [[f, x, z]]; seen.add(k(f, x, z)); let gate = 0; const near = new Set();
+      while (q.length) { const [F, X, Z] = q.pop(); P.D.forEach((d, j) => { if (d.f === F && Math.abs((X - d.x) * d.px - .6) < .35) S.DOORS_Z.forEach((o, n) => { if (Math.abs(o - Z) < .35) near.add('門' + d.d + '/' + n); }); }); st.lifts.forEach((L, j) => { if (L.stops.some(s => s.k === F) && Math.abs(X - L.x) < .4 && Math.abs((Z - L.z) * L.q - 1.6) < .35) near.add('梯' + j + '/' + F); }); st.gl.forEach((g, j) => { if (g.f === F && X > g.x0 && X < g.x1) { const u = (Z - g.z) * g.out; if (u > 1.5 && u < 2.5) near.add('外' + j); if (u < -1.5 && u > -2.5) near.add('內' + j); } });
+        for (const [a, b] of [[h, 0], [-h, 0], [0, h], [0, -h]]) { const c = { f: F, on: null }, x = Math.round((X + a) / h) * h, z = Math.round((Z + b) / h) * h; if (!st.walk(c, { x: X, y: 0, z: Z }, x, z, () => {}, () => false)) continue; let n = [c.f, x, z]; if (c.on === 'ramp') { const up = c.f === c.k.lo; n = [up ? c.k.hi : c.k.lo, c.k.x + c.l.x, up ? c.k.zh + c.k.q * .35 : c.k.zl - c.k.q * .35]; } const y = k(...n); if (!seen.has(y)) { seen.add(y); q.push(n); } } }
+      return near; };
+    const flood2 = (f, x, z) => { const all = flood(f, x, z), done = new Set(); for (let go = true; go;) { go = false; st.lifts.forEach((L, j) => { const at = L.stops.filter(s => all.has('梯' + j + '/' + s.k)); if (at.length) for (const s of L.stops) if (!all.has('梯' + j + '/' + s.k) && !done.has(j + '/' + s.k)) { done.add(j + '/' + s.k); go = true; for (const v of flood(s.k, L.x, L.z + L.q * 1.6)) all.add(v); } }); } return all; };
+    const s = P.start, a = flood2(s.f, s.x, s.z), ds = P.single ? [-1] : [1, -1]; for (const d of ds) S.DOORS_Z.forEach((_, n) => { if (!a.has('門' + d + '/' + n)) miss.push('門' + d + '/' + n); }); st.lifts.forEach((L, j) => L.stops.forEach(t => { if (!a.has('梯' + j + '/' + t.k)) miss.push('梯' + j + '/' + P.F[t.k].name); }));
+    for (const D of P.D) { const b = flood(D.f, D.x + D.px * 1.2, S.DOORS_Z[S.DOORS_Z.length >> 1] - .9 + 1.8); if (![...b].some(v => v[0] === '外')) miss.push('月台' + D.d + ' 出不了站'); }
+    out.push([S.STATIONS[i].code, miss.length, miss.slice(0, 6).join(' ')]); st.dispose(); S.world.stations.delete(i); }
+  return out; });
+console.log(process.env.LINE || 'BL', r.length + ' 站', '有問題：', JSON.stringify(r.filter(x => x[1])), errs.slice(0, 2).join('\n')); await close();

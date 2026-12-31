@@ -2,17 +2,18 @@ import * as THREE from 'three';
 import { Batch, box, canvasTex, dispose, own, badge, chips, fit, roundRect, FONT, EN, person } from './kit.js';
 import { addDetails, moveEscalators, blinkWarn, leafStickers, moveStickers } from './details.js';
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
-import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, CARS, CAR_LEN, DOOR_Z, terminal, TRANSFERS } from './data.js';
+import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, PX, DOORS_Z, RUBBER, terminal, TRANSFERS, DARK_TEXT } from './data.js';
+import { GStation } from './gstation.js';
+import { openChunk, portal, makeSky } from './outdoor.js';
+export { PX, DOORS_Z };
 
 export const CY = 5.9;                    // 穿堂層地面高度
-export const PX = 4.98;                   // 月台邊緣
-export const DOORS_Z = []; for (let i = 0; i < CARS; i++) for (const z of DOOR_Z) DOORS_Z.push(z + (i - (CARS - 1) / 2) * CAR_LEN);
 const WX = 9.7, TR = 2.75, TCY = 2.05;
 
-function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8' }))); }
+export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8' }))); }
 
 // 天花板、牆面、地坪貼圖
-function ceilTex([kind, c]) {
+export function ceilTex([kind, c]) {
   const sz = { linear: .9, panel: 1.35, gloss: 1.35, grid: 1.2, coffer: 2.4, tri: 2.4 }[kind];
   return canvasTex(512, 512, g => {
     g.fillStyle = c; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(15,15,15,.75)'; g.lineWidth = 5;
@@ -23,7 +24,7 @@ function ceilTex([kind, c]) {
     else g.strokeRect(0, 0, 512, 512);
   }, [sz, sz]);
 }
-function wallTex(L) { // 6.4 m × 2.7 m
+export function wallTex(L) { // 6.4 m × 2.7 m
   return canvasTex(1024, 432, (g, w, h) => {
     g.fillStyle = L.wall; g.fillRect(0, 0, w, h); const n = 4, r = 2, cw = w / n, rh = h / r;
     for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .07})`; g.fillRect(i * cw, j * rh, cw, rh); if (L.pat === 'check' && (i * 3 + j) % 4 === 1) { g.fillStyle = L.alt; g.fillRect(i * cw, j * rh, cw, rh); } }
@@ -32,7 +33,7 @@ function wallTex(L) { // 6.4 m × 2.7 m
     g.strokeStyle = 'rgba(12,12,12,.6)'; g.lineWidth = 3; if (L.pat !== 'mural') for (let i = 0; i < n; i++) for (let j = 0; j < r; j++) g.strokeRect(i * cw, j * rh, cw, rh); else for (let i = 0; i < n; i++) g.strokeRect(i * cw, -4, cw, h + 8);
   }, [6.4, 2.7]);
 }
-function floorTex(c) { return canvasTex(512, 512, (g, w) => { g.fillStyle = c; g.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .09})`; g.fillRect(i * 128, j * 128, 128, 128); } for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '30,26,22' : '255,255,255'},.09)`; g.fillRect(Math.random() * w, Math.random() * w, 2, 2); } g.strokeStyle = 'rgba(60,54,48,.55)'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.strokeRect(i * 128, j * 128, 128, 128); }, [1.6, 1.6]); }
+export function floorTex(c) { return canvasTex(512, 512, (g, w) => { g.fillStyle = c; g.fillRect(0, 0, w, w); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * .09})`; g.fillRect(i * 128, j * 128, 128, 128); } for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '30,26,22' : '255,255,255'},.09)`; g.fillRect(Math.random() * w, Math.random() * w, 2, 2); } g.strokeStyle = 'rgba(60,54,48,.55)'; g.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.strokeRect(i * 128, j * 128, 128, 128); }, [1.6, 1.6]); }
 const POSTERS = [['#e8582c', '#ffd36b', '慢慢走', '請緊握扶手'], ['#1c7c8c', '#c8f0e4', '禮讓座位', '讓愛流動'], ['#5b3f98', '#f3c7ea', '城市的光', '下一站遇見'], ['#28703f', '#e9f3b0', '低碳生活', '搭捷運最環保'], ['#c03a57', '#ffe1d6', '先下後上', '排隊候車']];
 
 export class Station {
@@ -124,25 +125,25 @@ export class Station {
     for (const d of [-1, 1]) {
       const T = terminal(d), last = T.i === this.i, bw = 23.5;
       const band = sign(bw, .62, 88, (c, w, h) => {
-        c.fillStyle = '#0a4ea2'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textBaseline = 'middle';
+        c.fillStyle = LINE_COLOR === '#0070bd' ? '#0a4ea2' : LINE_COLOR; c.fillRect(0, 0, w, h); c.fillStyle = LINE_TEXT; c.textBaseline = 'middle';
         for (const k of [0, 1]) { const x0 = k * w / 2;
-          c.textAlign = 'left'; c.strokeStyle = '#fff'; c.lineWidth = 3;
+          c.textAlign = 'left'; c.strokeStyle = LINE_TEXT; c.lineWidth = 3;
           if (!last) { c.font = `bold 40px ${EN}`; c.fillText('←', x0 + 60, h / 2); c.font = `bold 21px ${FONT}`; let tw = c.measureText(T.zh).width; c.font = `bold 13px ${EN}`; tw = Math.max(tw, c.measureText(T.en).width, 96) + 26; c.font = `bold 21px ${FONT}`; c.beginPath(); c.roundRect(x0 + 116, 5, tw, h - 10, 9); c.stroke(); c.textAlign = 'center'; c.fillText(T.zh, x0 + 116 + tw / 2, 20); fit(c, T.en, x0 + 116 + tw / 2, 41, tw - 10, 13, 'bold', EN); }
           else { c.font = `bold 24px ${FONT}`; c.fillText('終點站　本月台不提供搭乘', x0 + 60, h / 2); }
-          const sx = x0 + w * .3; c.textAlign = 'center'; c.lineWidth = 2; c.beginPath(); c.roundRect(sx - 20, 8, 38, h - 16, 7); c.stroke(); c.font = `bold 14px ${EN}`; c.fillText('BL', sx - 1, 19); c.fillText(S.code.slice(2), sx - 1, 36); c.textAlign = 'left'; c.font = `bold 27px ${FONT}`; c.fillText(S.zh, sx + 30, 19); fit(c, S.en.toUpperCase(), sx + 30, 41, 250, 12, 'bold', EN);
+          const sx = x0 + w * .3; c.textAlign = 'center'; c.lineWidth = 2; c.beginPath(); c.roundRect(sx - 20, 8, 38, h - 16, 7); c.stroke(); c.font = `bold 14px ${EN}`; c.fillText(S.code.replace(/\d.*/, ''), sx - 1, 19); c.fillText(S.code.replace(/^\D+/, ''), sx - 1, 36); c.textAlign = 'left'; c.font = `bold 27px ${FONT}`; c.fillText(S.zh, sx + 30, 19); fit(c, S.en.toUpperCase(), sx + 30, 41, 250, 12, 'bold', EN);
         }
       });
       const bx = L.full ? PX - .32 : 4.66, by = L.full ? FY + 2.72 : 4.0;
       for (let k = 0; k < 6; k++) put(k ? new THREE.Mesh(band.geometry, band.material) : band, d * bx, by, (k - 2.5) * bw, -d * Math.PI / 2);
       // 門柱上的車廂編號
-      const cg = new THREE.PlaneGeometry(.25, .25); for (let k = 0; k < 6; k++) { const m = sign(.25, .25, 512, (c, w) => { c.fillStyle = '#0a5fb4'; c.fillRect(0, 0, w, w); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold 34px ${FONT}`; c.fillText('車廂', 42, 46); c.font = `22px ${EN}`; c.fillText('Car', 42, 86); c.font = `bold 84px ${EN}`; c.fillText(k + 1, 96, 68); }); m.geometry.dispose(); m.geometry = cg; const H = L.full ? 1.95 : 1.1; for (const [j, z] of DOORS_Z.slice(k * 4, k * 4 + 4).entries()) put(j ? new THREE.Mesh(cg, m.material) : m, d * (PX - .255), FY + H, z + .98, -d * Math.PI / 2); }
+      const cg = new THREE.PlaneGeometry(.25, .25); for (let k = 0; k < 6; k++) { const m = sign(.25, .25, 512, (c, w) => { c.fillStyle = LINE_COLOR; c.fillRect(0, 0, w, w); c.fillStyle = LINE_TEXT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold 34px ${FONT}`; c.fillText('車廂', 42, 46); c.font = `22px ${EN}`; c.fillText('Car', 42, 86); c.font = `bold 84px ${EN}`; c.fillText(k + 1, 96, 68); }); m.geometry.dispose(); m.geometry = cg; const H = L.full ? 1.95 : 1.1; for (const [j, z] of DOORS_Z.slice(k * 4, k * 4 + 4).entries()) put(j ? new THREE.Mesh(cg, m.material) : m, d * (PX - .255), FY + H, z + .98, -d * Math.PI / 2); }
     }
     // 軌道側站名與燈箱
     const plate = sign(2.1, .62, 256, (c, w, h) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h); c.fillStyle = LINE_COLOR; c.fillRect(0, h - 20, w, 20); badge(c, S.code, 56, 66, 78); c.fillStyle = '#16202a'; c.textAlign = 'center'; c.textBaseline = 'middle'; fit(c, S.zh, w / 2 + 40, 52, w - 140, 62); fit(c, S.en, w / 2 + 40, 108, w - 130, 24, 'bold', EN); });
     const ads = POSTERS.map(([a, b, t1, t2]) => sign(2.7, 1.45, 128, (c, w, h) => { const G = c.createLinearGradient(0, 0, w, h); G.addColorStop(0, a); G.addColorStop(1, b); c.fillStyle = G; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(w * (.55 + k * .09), h * (.8 - k * .1), 30 + k * 8, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `bold 58px ${FONT}`; c.fillText(t1, 22, h * .38); c.font = `28px ${FONT}`; c.fillText(t2, 24, h * .7); }));
     for (const d of [-1, 1]) { let k = d > 0 ? 0 : 2; for (let z = -54; z <= 54; z += 18) { put(new THREE.Mesh(plate.geometry, plate.material), d * (WX - .08), 2.75, z - 4, -d * Math.PI / 2); if (!L.full && L.pat !== 'mural') { const m = ads[k++ % 5]; put(new THREE.Mesh(m.geometry, m.material), d * (WX - .14), 2.65, z + 4.5, -d * Math.PI / 2); } } }
     // 月台懸吊指標：出口與轉乘
-    const hangs = [-1, 1].map(Q => sign(3, .46, 220, (c, w, h) => { c.fillStyle = '#121517'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffcf1f'; c.font = `bold 46px ${EN}`; c.fillText('↑', 18, h / 2); c.font = `bold 40px ${FONT}`; c.fillText('出口', 66, 38); c.font = `bold 22px ${EN}`; c.fillText('Exit', 66, 76); let q = 160; for (const e of S.exits[Q > 0 ? 'lo' : 'hi']) if (e.no) { c.fillStyle = '#ffcf1f'; roundRect(c, q, 26, 44, 48, 6); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.no.length > 1 ? 22 : 32}px ${EN}`; c.fillText(e.no, q + 22, 52); c.textAlign = 'left'; q += 50; } q += 12; for (const k of S.transfers) { const t = TRANSFERS[k]; c.fillStyle = t.color; roundRect(c, q, 22, 54, 54, 8); c.fill(); c.fillStyle = 'OY'.includes(k) ? '#222' : '#fff'; c.textAlign = 'center'; c.font = `bold ${k.length > 1 ? 22 : 34}px ${EN}`; c.fillText(k, q + 27, 50); c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = `bold 23px ${FONT}`; if (S.transfers.length < 3) c.fillText(t.zh, q + 62, 50, 110); q += S.transfers.length < 3 ? 72 + Math.min(110, c.measureText(t.zh).width) : 62; } if (!S.transfers.length) { c.fillStyle = '#fff'; c.font = `bold 34px ${FONT}`; c.fillText(S.zh + '站', q, 38); c.font = `20px ${EN}`; c.fillText(S.en, q, 76); } }));
+    const hangs = [-1, 1].map(Q => sign(3, .46, 220, (c, w, h) => { c.fillStyle = '#121517'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffcf1f'; c.font = `bold 46px ${EN}`; c.fillText('↑', 18, h / 2); c.font = `bold 40px ${FONT}`; c.fillText('出口', 66, 38); c.font = `bold 22px ${EN}`; c.fillText('Exit', 66, 76); let q = 160; for (const e of S.exits[Q > 0 ? 'lo' : 'hi']) if (e.no) { c.fillStyle = '#ffcf1f'; roundRect(c, q, 26, 44, 48, 6); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.no.length > 1 ? 22 : 32}px ${EN}`; c.fillText(e.no, q + 22, 52); c.textAlign = 'left'; q += 50; } q += 12; for (const k of S.transfers) { const t = TRANSFERS[k]; c.fillStyle = t.color; roundRect(c, q, 22, 54, 54, 8); c.fill(); c.fillStyle = DARK_TEXT.has(k) ? '#222' : '#fff'; c.textAlign = 'center'; c.font = `bold ${k.length > 1 ? 22 : 34}px ${EN}`; c.fillText(k, q + 27, 50); c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = `bold 23px ${FONT}`; if (S.transfers.length < 3) c.fillText(t.zh, q + 62, 50, 110); q += S.transfers.length < 3 ? 72 + Math.min(110, c.measureText(t.zh).width) : 62; } if (!S.transfers.length) { c.fillStyle = '#fff'; c.font = `bold 34px ${FONT}`; c.fillText(S.zh.replace(/站$/, '') + '站', q, 38); c.font = `20px ${EN}`; c.fillText(S.en, q, 76); } }));
     for (const d of [-1, 1]) for (const z of this.hangZ) { const hang = hangs[!S.exits.lo.length ? 0 : !S.exits.hi.length ? 1 : z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
     for (const d of [-1, 1]) {
       // 列車到站顯示器
@@ -151,13 +152,13 @@ export class Station {
       this.setPids(d, null);
     }
     // 穿堂層指標與路線圖
-    const c1 = sign(5, .6, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); badge(c, S.code, 70, h / 2, 96); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; fit(c, S.zh + '站', 140, 44, 300, 50); fit(c, S.en, 140, 92, 330, 26, 'normal', EN); c.font = `bold 40px ${FONT}`; c.fillText('板南線月台 ↓', 520, 44); c.font = `24px ${EN}`; c.fillText('Bannan Line Platforms', 520, 92); });
+    const c1 = sign(5, .6, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); badge(c, S.code, 70, h / 2, 96); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; fit(c, S.zh.replace(/站$/, '') + '站', 140, 44, 300, 50); fit(c, S.en, 140, 92, 330, 26, 'normal', EN); c.font = `bold 40px ${FONT}`; c.fillText(LINE_ZH + '月台 ↓', 520, 44, 460); c.font = `24px ${EN}`; c.fillText(LINE.en + ' Platforms', 520, 92, 460); });
     const Y = S.lay; let f = true; for (const G of Y.gates) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI); f = false; }
     if (S.transfers.length) { const t = sign(5, .4, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('轉乘', 20, h / 2); chips(c, S.transfers, 110, h / 2, 34); }); Y.gates.forEach((G, k) => put(k ? new THREE.Mesh(t.geometry, t.material) : t, 0, CY + 1.95, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI)); for (const r of [0, Math.PI]) { const u = new THREE.Mesh(t.geometry, t.material); u.scale.setScalar(.6); put(u, 2.8, FY + 2.28, this.hangZ[0] + (r ? -.02 : .02), r); } }
   }
   setPids(d, sec, note) {
     const key = sec == null ? note || '-' : sec > 60 ? Math.ceil(sec / 60) + '分' : sec > 20 ? '1分' : '進站中'; if (this['p' + d] === key) return; this['p' + d] = key;
-    const t = this.pids[d], g = t.g, T = terminal(d); g.fillStyle = '#0c2036'; g.fillRect(0, 0, 512, 288); g.fillStyle = LINE_COLOR; g.fillRect(0, 0, 512, 66); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `bold 34px ${FONT}`; g.fillText('板南線', 18, 34); g.textAlign = 'right'; g.fillText(this.S.zh, 494, 34);
+    const t = this.pids[d], g = t.g, T = terminal(d); g.fillStyle = '#0c2036'; g.fillRect(0, 0, 512, 288); g.fillStyle = LINE_COLOR; g.fillRect(0, 0, 512, 66); g.fillStyle = LINE_TEXT; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `bold 34px ${FONT}`; g.fillText(LINE_ZH, 18, 34); g.textAlign = 'right'; g.fillText(this.S.zh, 494, 34); g.fillStyle = '#fff';
     g.textAlign = 'center'; if (T.i === this.i) { fit(g, '本月台列車為終點站', 256, 170, 480, 44); } else { fit(g, '往 ' + T.zh, 256, 120, 480, 46); g.fillStyle = key === '進站中' ? '#ffcf3a' : '#7ff0a6'; fit(g, key, 256, 215, 480, 80); } t.needsUpdate = true;
   }
   // 候車乘客：門開時走入車廂，列車離站後補上
@@ -200,12 +201,12 @@ function tunnelChunk(M, line, s0, s1, dir) {
   sweep(M.tunnel, ring, v);
   sweep(M.slab2, [[-1.7, -.2], [1.7, -.2]]);
   const rect = (x, y, w, h) => [[x - w / 2, y], [x - w / 2, y + h], [x + w / 2, y + h], [x + w / 2, y]];
-  for (const q of [-1, 1]) sweep(M.rail2, rect(q * .7525, -.2, .075, .2));
+  if (RUBBER) { for (const q of [-1, 1]) { sweep(M.concrete2, rect(q * .82, -.2, .42, .14)); sweep(M.rail2, rect(q * 1.2, 0, .1, .2)); } } else for (const q of [-1, 1]) sweep(M.rail2, rect(q * .7525, -.2, .075, .2));
   sweep(M.dark2, rect(1.5, -.1, .16, .26)); sweep(M.slab2, rect(-2.35, -.3, .7, 1.3)); sweep(M.dark2, rect(2.5, 1.7, .1, .35)); sweep(M.pole2, rect(-2.55, 1.95, .05, .05));
   const lamps = [], sl = []; for (let s = Math.ceil((s0 - 5) / 10) * 10 + 5; s < s1; s += 10) lamps.push(s); for (let s = Math.ceil(s0 / 1.25) * 1.25; s < s1; s += 1.25) sl.push(s);
   const inst = (geo, mat, list, x, y) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length), d = new THREE.Object3D(); m.frustumCulled = false; list.forEach((s, i) => { const t = line.tangent(s), p = line.track(s, dir).sub(o), h = Math.hypot(t.x, t.z); d.position.set(p.x - t.z / h * dir * x, p.y + y, p.z + t.x / h * dir * x); d.rotation.y = Math.atan2(-t.x, -t.z); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); g.add(m); };
   tunnelChunk.lamp ??= Object.assign(box(.08, .1, 1.2), { shared: true }); tunnelChunk.sl ??= Object.assign(box(2.3, .1, .28), { shared: true });
-  inst(tunnelChunk.lamp, M.lamp, lamps, -2.33, 3.3); inst(tunnelChunk.sl, M.concrete2, sl, 0, -.18);
+  inst(tunnelChunk.lamp, M.lamp, lamps, -2.33, 3.3); if (!RUBBER) inst(tunnelChunk.sl, M.concrete2, sl, 0, -.18);
   return g;
 }
 
@@ -213,14 +214,21 @@ export class World {
   constructor(scene, M, line) {
     Object.assign(this, { scene, M, line, stations: new Map(), chunks: new Map() });
     for (const k of ['slab', 'rail', 'dark', 'pole', 'concrete']) { M[k + '2'] = M[k].clone(); M[k + '2'].envMapIntensity = .08; M[k + '2'].side = THREE.DoubleSide; M[k + '2'].color.multiplyScalar(.6); }
-    this.defs = []; const S = line.stationS, cut = [40, ...S.flatMap(s => [s - SH, s + SH]), line.length - 40];
-    for (let i = 0; i < cut.length; i += 2) { const n = Math.max(1, Math.round((cut[i + 1] - cut[i]) / 100)); for (let k = 0; k < n; k++) this.defs.push([cut[i] + (cut[i + 1] - cut[i]) * k / n, cut[i] + (cut[i + 1] - cut[i]) * (k + 1) / n]); }
+    // 區塊：站外依隧道／戶外切開，每段約 100 m
+    this.defs = []; const S = line.stationS, H = STATIONS.map(x => x.plan.half2), cut = [40, ...S.flatMap((s, i) => [s - H[i], s + H[i]]), line.length - 40]; this.portals = []; this.pg = new Map();
+    for (let i = 0; i < cut.length; i += 2) { let a = cut[i]; const end = cut[i + 1]; while (a < end - .1) { const o = line.kind(a + .01) !== 'T'; let e = a; while (e < end && (line.kind(e + .01) !== 'T') === o) e = Math.min(end, (Math.floor(e / 10 + 1e-6) + 1) * 10); const n = Math.max(1, Math.round((e - a) / 100)); for (let k = 0; k < n; k++) this.defs.push([a + (e - a) * k / n, a + (e - a) * (k + 1) / n, o]); a = e; } }
+    // 隧道口
+    for (let s = 10; s < line.length - 10; s += 10) { const a = line.kind(s - 5) !== 'T', b = line.kind(s + 5) !== 'T'; if (a !== b) this.portals.push([s, b ? 1 : -1]); }
+    if (line.outdoor) { this.sky = makeSky(); scene.add(this.sky); }
   }
-  station(i) { let s = this.stations.get(i); if (!s) { s = new Station(this.M, this.line, i); this.stations.set(i, s); this.scene.add(s.group); } return s; }
+  station(i) { let s = this.stations.get(i); if (!s) { s = new (STATIONS[i].ty === 'U' ? Station : GStation)(this.M, this.line, i); this.stations.set(i, s); this.scene.add(s.group); } return s; }
   // 只保留附近的車站與隧道；每次最多產生少量，避免卡頓
   update(s, dir, all) {
-    let budget = all ? 1e9 : 1;
-    this.line.stationS.forEach((q, i) => { const d = Math.abs(q - s); if (d < 520 && !this.stations.has(i) && budget > 0) { this.station(i); budget--; } else if (d > 720 && this.stations.has(i)) { this.stations.get(i).dispose(); this.stations.delete(i); } });
-    this.defs.forEach(([a, b], i) => { const d = Math.max(a - s, s - b, 0); for (const k of [1, -1]) { const key = i * k + k * 1000, near = Math.min(...this.line.stationS.map(q => Math.max(a - q, q - b))) < 200; const R = k === dir ? 480 : near ? 330 : -1; const c = this.chunks.get(key); if (d < R && !c && budget > 0) { const g = tunnelChunk(this.M, this.line, a, b, k); this.chunks.set(key, g); this.scene.add(g); budget--; } else if (c && d > R + 120) { c.removeFromParent(); dispose(c); this.chunks.delete(key); } } });
+    let budget = all ? 1e9 : 1; const L = this.line, far = L.kind(s) === 'T' ? 480 : 640;
+    L.stationS.forEach((q, i) => { const d = Math.abs(q - s); if (d < 520 && !this.stations.has(i) && budget > 0) { this.station(i); budget--; } else if (d > 720 && this.stations.has(i)) { this.stations.get(i).dispose(); this.stations.delete(i); } });
+    const drop = (m, k, c) => { c.removeFromParent(); dispose(c); m.delete(k); };
+    this.defs.forEach(([a, b, o], i) => { const d = Math.max(a - s, s - b, 0); if (o) { const c = this.chunks.get(i); if (d < far && !c && budget > 0) { const g = openChunk(this.M, L, a, b); this.chunks.set(i, g); this.scene.add(g); budget--; } else if (c && d > far + 140) drop(this.chunks, i, c); return; }
+      this.nr ??= []; const near = this.nr[i] ??= Math.min(...L.stationS.map(q => Math.max(a - q, q - b))) < 200; for (const k of [1, -1]) { const key = (i + 1) * k * 10000, R = k === dir ? 480 : near ? 330 : -1, c = this.chunks.get(key); if (d < R && !c && budget > 0) { const g = tunnelChunk(this.M, L, a, b, k); this.chunks.set(key, g); this.scene.add(g); budget--; } else if (c && d > R + 120) drop(this.chunks, key, c); } });
+    this.portals.forEach(([q, o], i) => { const d = Math.abs(q - s), c = this.pg.get(i); if (d < far && !c) { const g = portal(this.M, L, q, o); this.pg.set(i, g); this.scene.add(g); } else if (c && d > far + 200) drop(this.pg, i, c); });
   }
 }

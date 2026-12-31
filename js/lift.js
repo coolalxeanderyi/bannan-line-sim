@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Batch, canvasTex, own, FONT, EN, roundRect } from './kit.js';
 
 const D = new THREE.Object3D(), OPEN_W = .5, HD = 2.12;
-let leafG, padM;
+let leafG, padM, litG, litM;
 // 門扇：不鏽鋼框與玻璃窗
 function leafGeo(M) {
   if (leafG) return leafG; const b = new Batch();
@@ -61,7 +61,31 @@ export class Lift {
     for (const s of stops) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.46, .144), this.scr); m.position.set(x + q * .72, s.y + HD + .19, Z(1.066)); m.rotation.y = q > 0 ? 0 : Math.PI; g.add(m); }
     // ── 門扇：各層外門與車廂門 ──
     this.leaf = leafGeo(M).map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, n * 2 + 2); m.frustumCulled = false; m.renderOrder = mat.transparent ? 2 : 0; g.add(m); return m; });
+    // 按鈕燈：各層叫車鈕與車廂內樓層鈕，按下後亮到抵達
+    const lit = (grp, X, y, Zz, r) => { const o = new THREE.Mesh(litG ??= Object.assign(new THREE.CircleGeometry(.03, 20), { shared: true }), litM ??= new THREE.MeshBasicMaterial({ color: '#ff9a1c', toneMapped: false })); o.position.set(X, y, Zz); o.rotation.y = r; o.visible = false; grp.add(o); return o; };
+    this.lamps = stops.map((s, i) => ({ k: s.k, out: lit(g, x + q * .74, s.y + 1.04, Z(1.058), q > 0 ? 0 : Math.PI), pad: lit(this.cab, q * .69 + (ry ? 1 : -1) * .048, this.padY(i), F(.799), ry) })); this.hold = 0; this.want = null;
     this.update(0);
+  }
+  padY(i) { return 1.28 + .385 - .77 * (246 + (this.stops.length - 1 - i) * 58) / 512; }
+  // 按鈕：外側叫車（同層則開門）、車廂內選樓層、開門鈕
+  call(k) { if (this.lv === this.to && this.lv === k) this.hold = 6; else if (this.lv === this.to) { this.want = k; this.hold = 0; } else this.next = k; }
+  select(k) { if (this.lv !== this.to) return false; if (k === this.lv) this.hold = 6; else { this.want = k; this.hold = 0; } return true; }
+  // 每格呼叫一次。inside 表示玩家在車廂裡，block 表示站在門口（不關門）
+  run(dt, block) {
+    if (this.lv === this.to) {
+      if (this.ding) this.hold = 7; if (block) this.hold = Math.max(this.hold, 1.2); this.hold = Math.max(0, this.hold - dt);
+      if (this.next != null && !this.hold && this.want == null) { if (this.next !== this.lv) this.want = this.next; else this.hold = 6; this.next = null; }
+      if (this.want != null && !block) { this.to = this.want; this.want = null; }
+    }
+    this.open = this.hold > 0; const on = this.want ?? (this.lv !== this.to ? this.to : null); for (const l of this.lamps) l.out.visible = l.pad.visible = l.k === on || l.k === this.next;
+  }
+  // 準心對到哪個按鈕：o、d 為車站座標的視線。回傳 { k } 樓層、{ open } 開門、{ call } 外側叫車
+  aim(o, d, inside, lv) {
+    const hit = (ax, v) => { const t = (v - o[ax]) / d[ax]; return t > 0 && t < 2.4 ? { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t } : null; };
+    if (!inside) { const s = this.stop(lv), h = s && hit('z', this.z + this.q * 1.045); return h && Math.abs(h.x - this.x - this.q * .74) < .16 && Math.abs(h.y - s.y - 1.08) < .24 ? { call: true } : null; }
+    let h = hit('z', this.z + this.q * .803); if (h && Math.abs(h.x - this.x - this.q * .69) < .14) { const y = h.y - this.y, i = this.stops.findIndex((_, i) => Math.abs(y - this.padY(i)) < .044); if (i >= 0) return { k: this.stops[i].k }; if (y > .9 && y < 1.02) return { open: true }; }
+    h = hit('x', this.x - .807); if (h && Math.abs(h.y - this.y - 1.12) < .11) { const n = this.stops.length, i = Math.round(((h.z - this.z) * this.q + .1) / .13 + (n - 1) / 2); if (this.stops[i]) return { k: this.stops[i].k }; }
+    return null;
   }
   stop(k) { return this.stops.find(s => s.k === k); }
   update(dt) {

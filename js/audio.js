@@ -1,4 +1,4 @@
-import { STATIONS, TRANSFERS, terminal } from './data.js';
+import { STATIONS, TRANSFERS, LID, terminal } from './data.js';
 
 // ── 音效（以 Web Audio 即時合成） ─────────────────────────
 export class Sfx {
@@ -37,12 +37,12 @@ export class Sfx {
 // ── 廣播 ────────────────────────────────────────────────
 // 每則廣播有一個代號，例如 next_BL12。audio/manifest.json 只播放錄音：沒有對應音檔的廣播不出聲也不顯示字幕，不使用語音合成。
 const other = s => s.transfers.map(k => TRANSFERS[k]);
-export function script(kind, i, dir) {
+export function script(kind, i, dir, side = -1) {
   const s = STATIONS[i], T = terminal(dir), o = other(s), last = T.i === i, l = [];
   if (kind === 'next') l.push(['zh-TW', `下一站，${s.zh}。`], ['en-US', `Next station, ${s.en}.`]);
   else if (kind === 'arrive') { // 句型依實際錄音：站名與轉乘，國語後接英語，最後報開門側
     l.push(['zh-TW', `${last ? '終點站，' : ''}${s.zh}${o.length ? `，轉乘${o.map(x => x.zh).join('、')}，請在本站換車` : ''}。`]);
-    l.push(['en-US', `${s.en}${last ? ', Terminal Station' : ''}.${o.length ? ` Transfer station for the ${o.map(x => x.en).join(', ').replace(/, ([^,]*)$/, ', and $1')}.` : ''}`], ['zh-TW', '左側開門。']);
+    l.push(['en-US', `${s.en}${last ? ', Terminal Station' : ''}.${o.length ? ` Transfer station for the ${o.map(x => x.en).join(', ').replace(/, ([^,]*)$/, ', and $1')}.` : ''}`], ['zh-TW', side < 0 ? '左側開門。' : '右側開門。']);
   } else if (kind === 'spread') l.push(['zh-TW', '您好，請分散位置候車，遵守先下後上的乘車秩序。'], ['en-US', 'Please spread out along the platform to wait for the train. Let alighting passengers off first.']);
   else if (kind === 'closing') l.push(['zh-TW', '車門即將關閉。'], ['en-US', 'Doors closing.']);
   else if (kind === 'psa_1') l.push(['zh-TW', '您好，請發揮愛心，將座位優先禮讓給需要的旅客，謝謝。'], ['en-US', 'Please give your seat to those in need.']);
@@ -50,30 +50,47 @@ export function script(kind, i, dir) {
   else if (kind === 'psa_3') l.push(['zh-TW', '您好，使用隨身電子產品請戴耳機，與人交談請降低音量。'], ['en-US', 'Please speak softly and wear headphones when using personal electronics.']);
   else if (kind === 'psa_4') l.push(['zh-TW', '「親子友善區」請優先禮讓座位給親子、孕婦及推嬰兒車旅客。'], ['en-US', 'Please yield seats in Family Areas to families, expectant mothers, and passengers with strollers.']);
   else if (kind === 'psa_5') l.push(['zh-TW', '您好，請勿坐在車廂地板上、佔用無障礙空間，或倚靠車門或立柱。'], ['en-US', 'Please do not sit on the floor or occupy accessible areas. Do not lean against the doors or poles.']);
+  else if (PSA[kind]) l.push(['zh-TW', PSA[kind][0]], ['en-US', PSA[kind][1]]);
   return l;
 }
+const PSA = {
+  psa_6: ['您好，搭乘捷運時，請握緊扶手或拉環。', 'When taking the Metro, please hold on the handrails or hand grips for your safety.'],
+  psa_7: ['您好，請往車廂內部移動，將後背包提於手上或置於前方，並勿倚靠車門。', 'Please move to the center of the car, and hold your backpack by hand or place it in front of you.'],
+  psa_8: ['您好，上下車、搭乘電扶梯、上下樓梯或行走時，不要使用手機，避免踩空跌倒。', 'To avoid injuries, please refrain from using mobile phones when walking, boarding, and alighting, or on stairs and escalators.'],
+  psa_9: ['您好，關門警示音響起時，請勿再進出車廂。', 'Do not rush onto the train once the door closing buzzer has sounded.'],
+  psa_10: ['您好，有感冒症狀或身體不適的旅客，請戴口罩。', 'Please wear a surgical mask if you have a cold.'],
+  bike: ['您好，淡水站不開放自行車進出，攜帶自行車的旅客，請在紅樹林站下車出站，謝謝。', 'Attention please. Cyclists are not allowed to enter or exit Tamsui station. Passengers with bicycles should exit by Hongshulin station. Thank you.'],
+};
 export class Announcer {
   constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, sfxNames: {}, queue: [], busy: false, vol: 1 }); }
-  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; } } catch { /* 沒有清單就不播廣播 */ } }
-  has(kind, i, dir) { const c = STATIONS[i].code, d = dir > 0 ? 'E' : 'W', f = this.files; return f[`${kind}_${c}_${d}`] || f[`${kind}_${c}`] || f[`${kind}_${d}`] || f[kind]; }
-  say(kind, i, dir) {
-    const file = this.has(kind, i, dir); if (!file) return;
+  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; this.gain = j.gain || {}; } } catch { /* 沒有清單就不播廣播 */ } }
+  has(kind, i, dir) { const c = STATIONS[i].code, d = dir > 0 ? 'E' : 'W', f = this.files; return f[`${kind}_${c}_${LID}_${d}`] || f[`${kind}_${c}_${LID}`] || f[`${kind}_${c}_${d}`] || f[`${kind}_${c}`] || f[`${kind}_${d}`] || f[kind]; }
+  // side：開門側，-1 左、1 右
+  say(kind, i, dir, side) {
+    let file = this.has(kind, i, dir); if (!file) return; if (kind === 'arrive' && side) file = [].concat(file, this.files[side < 0 ? 'left' : 'right'] || []);
     if (kind === 'arrive' && /^(psa|spread)/.test(this.current)) this.stop();
     if (this.queue.length > 1) this.queue.shift();
-    this.queue.push({ kind, lines: script(kind, i, dir), file }); if (!this.busy) this.next();
+    this.queue.push({ kind, lines: script(kind, i, dir, side), file }); if (!this.busy) this.next();
   }
   stop() { this.queue = []; this.token = {}; this.el?.pause(); this.busy = false; this.current = null; this.onCaption(''); }
   async next() {
     const q = this.queue.shift(); if (!q) { this.busy = false; this.current = null; this.onCaption(''); return; }
     this.busy = true; this.current = q.kind; const tk = this.token = {};
     this.onCaption(q.lines.map(x => x[1]).join('　'));
-    for (const f of [].concat(q.file)) { if (this.token !== tk) return; await new Promise(r => { const a = this.el = new Audio('audio/' + f); a.volume = this.vol; a.onended = a.onerror = r; a.play().catch(r); }); }
+    for (const f of [].concat(q.file)) { if (this.token !== tk) return; await new Promise(r => { const a = this.el = new Audio('audio/' + f); this.wire(a, f); a.onended = a.onerror = r; a.play().catch(r); }); }
     if (this.token === tk) this.next();
   }
+  // 各錄音原始音量差到 12 dB：依 manifest 的增益拉到同樣響度，再經限幅器輸出
+  wire(a, f, k = 1) {
+    const g = 10 ** ((this.gain?.[f] || 0) / 20), c = this.sfx.ctx; if (!c || c.state !== 'running') { a.volume = Math.min(1, this.vol * k * g); return a.amp = { set: k => a.volume = Math.min(1, this.vol * k * g) }; }
+    if (!this.bus) { this.bus = c.createGain(); this.bus.gain.value = this.vol; const l = c.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = .002; l.release.value = .12; this.bus.connect(l).connect(c.destination); }
+    const n = c.createGain(); n.gain.value = g * k; c.createMediaElementSource(a).connect(n).connect(this.bus); return a.amp = { set: k => n.gain.setTargetAtTime(g * k, c.currentTime, .08) };
+  }
+  volume(v) { this.vol = v; if (this.bus) this.bus.gain.value = v; else this.el?.amp?.set(1); }
   // 電扶梯旁循環播放的安全提醒：音量隨距離變化，i 為車站、k 為 0–1，其他廣播播放時壓低
   loop(i, k) {
-    const f = k > .01 && (this.files['esc_' + STATIONS[i].code] || this.files.esc); if (!f) { if (this.lp && !this.lp.paused) this.lp.pause(); return; }
-    if (this.lf !== f) { this.lp?.pause(); this.lp = new Audio('audio/' + f); this.lp.loop = true; this.lf = f; }
-    this.lp.volume = Math.min(1, this.vol * k * (this.busy ? .25 : .75)); if (this.lp.paused) this.lp.play().catch(() => {});
+    const f = k > .01 && (this.files['esc_' + STATIONS[i].code] || this.files['esc_' + LID] || this.files.esc); if (!f) { if (this.lp && !this.lp.paused) this.lp.pause(); return; }
+    if (this.lf !== f) { this.lp?.pause(); this.lp = new Audio('audio/' + f); this.lp.loop = true; this.lf = f; this.wire(this.lp, f, 0); }
+    this.lp.amp.set(k * (this.busy ? .4 : .85)); if (this.lp.paused) this.lp.play().catch(() => {});
   }
 }

@@ -2,7 +2,7 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>板南線模擬器</title><meta name="description" content="駕駛或搭乘台北捷運板南線，頂埔到南港展覽館全線 23 站。"><meta name="theme-color" content="#0070bd">
+<title>台北捷運模擬器</title><meta name="description" content="駕駛或搭乘台北捷運：板南、淡水信義、松山新店、中和新蘆、文湖、環狀線與兩條支線。"><meta name="theme-color" content="#0070bd">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230070bd'/><text x='16' y='22' font-size='16' font-weight='bold' font-family='Arial' fill='white' text-anchor='middle'>BL</text></svg>">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -12,14 +12,15 @@
 <div id="loading">載入中…</div>
 <main id="menu">
   <div class="card">
-    <header><span class="bl">BL</span><div><h1>板南線模擬器</h1><p>頂埔 ⇄ 南港展覽館　全線 23 站</p></div></header>
+    <header><span class="bl" id="lineCode">BL</span><div><h1 id="lineName">板南線</h1><p id="lineDep"></p></div></header>
+    <div id="lines" role="group" aria-label="路線"></div>
     <div class="modes"><label><input type="radio" name="mode" value="drive" checked><b>開捷運</b><span>操作主控制器，準點停準</span></label><label><input type="radio" name="mode" value="ride"><b>搭捷運</b><span>刷卡進站，上車看風景</span></label></div>
     <div class="row"><label for="from">起站</label><select id="from"></select></div>
-    <div class="row" id="dirRow"><span>方向</span><div class="seg"><label><input type="radio" name="dir" value="1" checked><span>往南港展覽館</span></label><label><input type="radio" name="dir" value="-1"><span>往頂埔</span></label></div></div>
+    <div class="row" id="dirRow"><span>方向</span><div class="seg"><label><input type="radio" name="dir" value="1" checked><span id="dirHi"></span></label><label><input type="radio" name="dir" value="-1"><span id="dirLo"></span></label></div></div>
     <div class="row"><label for="vol">音量</label><input id="vol" type="range" min="0" max="1" step=".05" value=".8"></div>
     <div class="row"><label for="quality">畫質</label><select id="quality"><option value="high">高</option><option value="low">省電</option></select></div>
     <button id="go" class="primary">出發</button>
-    <div id="help"><p class="d">W 出力　S 煞車　N 惰行（滾輪也可推桿）　D 開關門　空白鍵 緊急煞車　R 後退　C 視角　H 喇叭　B 關門廣播</p><p class="r">WASD 走動　Shift 快走　E 坐下／電梯關門　F 快轉到下一站</p><p class="m">移動滑鼠轉頭　Tab 放開游標點按鈕　Esc 暫停（觸控裝置以拖曳轉頭）</p><p class="credit">廣播與音效原始音檔版權為臺北捷運公司所有，取自 <a href="https://www.youtube.com/@ShippoHsuVlog" target="_blank" rel="noopener">@ShippoHsuVlog</a> <a href="https://hippoinwindow20.github.io/trtc/" target="_blank" rel="noopener">台北捷運廣播選播</a>，以及 <a href="https://petrix.me/trtc" target="_blank" rel="noopener">Petrix Huang 台北捷運廣播模擬程式</a>（<a href="https://www.youtube.com/PetrixHuangChannel" target="_blank" rel="noopener">YouTube</a>）</p></div>
+    <div id="help"><p class="d">W 出力　S 煞車　N 惰行（滾輪也可推桿）　D 開關門　空白鍵 緊急煞車　R 後退　C 視角　H 喇叭　B 關門廣播</p><p class="r">WASD 走動　Shift 快走　E 按電梯／坐下　1–6 電梯選樓層　F 快轉</p><p class="m">移動滑鼠轉頭　Tab 放開游標點按鈕　Esc 暫停（觸控裝置以拖曳轉頭）</p><p class="credit">廣播與音效原始音檔版權為臺北捷運公司所有，取自 <a href="https://www.youtube.com/@ShippoHsuVlog" target="_blank" rel="noopener">@ShippoHsuVlog</a> <a href="https://hippoinwindow20.github.io/trtc/" target="_blank" rel="noopener">台北捷運廣播選播</a>，以及 <a href="https://petrix.me/trtc" target="_blank" rel="noopener">Petrix Huang 台北捷運廣播模擬程式</a>（<a href="https://www.youtube.com/PetrixHuangChannel" target="_blank" rel="noopener">YouTube</a>）。路線走向取自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 貢獻者</a>；沿線街景為示意。</p></div>
   </div>
 </main>
 <div id="hud" hidden>
@@ -27,7 +28,7 @@
   <div id="tr"><span id="score" class="drive"></span><button data-act="pause" aria-label="暫停">❚❚</button></div>
   <div class="drive" id="gaugeBox"><canvas id="gauge" width="480" height="480"></canvas><span id="limit"></span></div>
   <div class="drive" id="ctrl"><div class="btns"><button id="btnDoor" data-act="door">開門</button><button data-act="view">視角</button><button data-act="horn">喇叭</button><button data-act="pa">廣播</button><button id="btnRev" data-act="rev">後退</button><button class="eb" data-act="eb">緊急</button></div><div id="leverBox"><output id="notch">N</output><div id="lever"><span>P4</span><span>N</span><span>B7</span><span>EB</span><i></i></div></div></div>
-  <div class="ride" id="joy"><i></i></div><div class="ride btns" id="rideBtns"><button id="btnSit" data-act="sit">坐下</button><button id="btnFast" data-act="fast">快轉</button></div>
+  <div class="ride" id="joy"><i></i></div><div class="ride btns" id="rideBtns"><button id="btnSit" data-act="sit"><kbd>E</kbd><span id="sitTx">坐下</span></button><button id="btnFast" data-act="fast"><kbd>F</kbd><span id="fastTx">快轉</span></button></div><div id="liftBox" class="ride btns" hidden></div><i id="aim" hidden></i>
 </div>
 <div id="caption" hidden aria-live="polite"></div><div id="toast" hidden></div>
 <div id="pause" class="over" hidden><div class="card"><h2>暫停</h2><button id="resume" class="primary">繼續</button><button id="quit">回主選單</button></div></div>

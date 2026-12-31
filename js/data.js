@@ -25,7 +25,13 @@ export const LINE = LINES[LID], LINE_COLOR = LINE.color, LINE_PRE = LINE.pre || 
 export const LINE_TEXT = DARK_TEXT.has(LID) || DARK_TEXT.has(LINE_PRE) && LID === 'O2' ? '#1c1c1c' : '#fff';
 const DATA = (await import(`./lines/${LID}.js`)).default;
 export const GEO = DATA.geo;
-export const STATIONS = DATA.st.map((s, i) => ({ i, code: s.c, zh: s.zh, en: s.en, transfers: s.tr || [], ty: s.ty, raw: s, look: s.look, plat: s.plat }));
+export const STATIONS = DATA.st.map((s, i) => ({ i, code: s.c, zh: s.zh, en: s.en, transfers: s.tr || [], ty: s.ty, raw: s, look: s.look || lookOf(s), plat: s.plat }));
+// 沒有實景照片可對照的車站：依站碼從下列色板組合，讓各站可以區分
+function lookOf(s) {
+  const n = [...s.c].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), pk = (a, k) => a[(n >>> k) % a.length], out = !'UKT'.includes(s.ty) && s.ty !== 'SU' && !(s.ty === 'SK' && s.c[0] !== 'Y');
+  const wall = pk(['#cdc7b6', '#a9b4b8', '#d8cba9', '#8f8478', '#b7c4b4', '#c9a988', '#9fb0c4', '#d9dcd6', '#a08a94', '#7f9492', '#c4b7a0', '#b3a08a', '#8c9aa8'], 0), alt = pk(['#4f7f9f', '#8a5a44', '#3f6f5c', '#b98534', '#6a5a86', '#9c4a44'], 5);
+  return { wall, alt, pat: pk([null, null, 'check', 'stripe', null], 9), ceil: [pk(out ? ['linear', 'panel', 'linear'] : ['panel', 'linear', 'grid', 'gloss', 'coffer', 'panel'], 12), pk(['#d5d2c8', '#aeb4b7', '#c9ced0', '#8d9294', '#cdbf9f', '#dfe2e0'], 15)], col: [pk(['square', 'round', 'steel', 'square'], 18), pk(['#d9d6cc', '#e4e6e2', '#c3c8ca', '#d6d2c6', '#ebe4d2'], 20)], floor: pk(['#cdc6b9', '#bdb5a8', '#c9c6c0', '#d2cec4', '#a39c91', '#c4bdb0'], 23) };
+}
 
 // ── 車型尺寸（公尺）──
 const HEAVY = { len: 23.5, n: 6, hw: 1.6, dz: [-1.5, -.5, .5, 1.5].map(k => k * 23.5 / 4), pl: 72 };
@@ -42,6 +48,9 @@ export const EDGE = CAR_HW + .12;          // 月台邊緣到軌道中心
 export const TRACK_X = PX + EDGE;          // 島式月台：軌道中心與路線中心距離
 export const OPEN_X = CAR_HW + .5;         // 高架與平面段：雙線並行時的距離
 export const FLOOR_Y = 1.1;
+export const CAB_L = DRIVERLESS ? .5 : 1.9; // 車頭設備區長度：無人駕駛列車沒有隔間
+// 相鄰車廂是否貫通：文湖線兩節一組，組間不通
+export const joined = (i, q) => i + q >= 0 && i + q < CARS && !(RUBBER && Math.min(i, i + q) === 1);
 export const STATION_HALF = PLAT + 8;      // 車站軌道區半長
 export const DOORS_Z = []; for (let i = 0; i < CARS; i++) for (const z of DOOR_Z) DOORS_Z.push(z + (i - (CARS - 1) / 2) * CAR_LEN);
 

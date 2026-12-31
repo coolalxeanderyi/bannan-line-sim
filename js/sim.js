@@ -1,4 +1,4 @@
-import { STATIONS } from './data.js';
+import { STATIONS, TRAIN_LEN } from './data.js';
 
 export const P_ACC = [0, .35, .6, .85, 1.05];
 export const B_ACC = [0, .2, .35, .5, .65, .8, .95, 1.1];
@@ -13,8 +13,8 @@ export class TrainSim {
   get stopU() { return this.line.stopU(this.target, this.dir); }
   get dist() { return this.stopU - this.u; }
   get last() { return this.dir > 0 ? this.target === STATIONS.length - 1 : this.target === 0; }
-  limitHere() { return this.line.limit(this.dir * (this.u - 70)); }
-  limitAt(u) { return this.line.limit(this.dir * u) / 3.6; }
+  limitHere() { return this.line.limit(this.dir * (this.u - TRAIN_LEN / 2)); }
+  limitAt(u) { return Math.min(this.line.limit(this.dir * u), this.line.limit(this.dir * (u - TRAIN_LEN / 2)), this.line.limit(this.dir * (u - TRAIN_LEN))) / 3.6; } // 全列車都離開慢行區才可加速
   placeAtStation() { this.u = this.stopU; this.v = 0; this.state = 'dwell'; this.timer = 0; this.door = this.doorCmd = 1; this.announced = true; }
   // 考慮前方速限與停車點後的允許速度
   curve(stop = true, b = BRK) {
