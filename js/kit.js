@@ -69,6 +69,7 @@ export function makeMaterials() {
     concrete: std('#ffffff', .95, 0, { map: canvasTex(256, 256, (g) => { g.fillStyle = '#8b8985'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, 9000, .12); }, [3, 3]) }),
     rail: std('#a9a5a0', .3, .85), slab: std('#77746f', .95), escal: std('#8d9499', .35, .7), step: std('#ffffff', .7, .3, { map: canvasTex(64, 64, (g) => { g.fillStyle = '#5a6064'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#363b3e'; for (let i = 0; i < 64; i += 8) g.fillRect(i, 0, 3, 64); g.fillStyle = '#e0b020'; g.fillRect(0, 0, 64, 4); }, [.5, .4]) }),
     orange: std('#d98a1f', .6), line: std('#f4f4f0', .6), cap: std('#1f86cf', .3), capRed: glow('#ff5a48', 1.1), sticker: std('#f3c21a', .5), ext: std('#c23127', .4), frame: std('#15181a', .4), voidc: std('#26282a', .95, 0, { envMapIntensity: .2 }), blueLed: glow('#2f6bff', 1.3), warm: glow('#ffe2a8', 1.6),
+    bandc: std('#8a7466', .5), flap: new THREE.MeshStandardMaterial({ color: '#3f9be0', roughness: .15, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }), green2: std('#3f8f5a', .5), shutter: std('#9ea4a7', .4, .6),
     desk: std('#4a5359', .85, 0, { envMapIntensity: .5 }), wood: std('#8d6a49', .6), skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }),
   };
   // 隧道環片，每 10 公尺一盞燈

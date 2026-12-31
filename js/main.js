@@ -11,10 +11,10 @@ import { Sfx, Announcer } from './audio.js';
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const line = new Line(), sfx = new Sfx(), ann = new Announcer(sfx, t => { $('caption').textContent = t; $('caption').hidden = !t; });
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#050608'); scene.fog = new THREE.Fog('#050608', 70, 420);
 const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
-scene.add(new THREE.HemisphereLight('#ffffff', '#9a968e', 1.1)); const sun = new THREE.DirectionalLight('#fff', .5); sun.position.set(.3, 1, .4); scene.add(sun);
+const sky = new THREE.HemisphereLight('#ffffff', '#9a968e', 1.1); scene.add(sky); const sun = new THREE.DirectionalLight('#fff', .5); sun.position.set(.3, 1, .4); scene.add(sun, sun.target); sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: -1.4, far: 9 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; sun.shadow.radius = 2.5;
 const camera = new THREE.PerspectiveCamera(68, 1, .06, 900);
 const head = new THREE.SpotLight('#fff3d8', 260, 170, .5, .6, 1.35); scene.add(head, head.target);
 const M = makeMaterials(), world = new World(scene, M, line);
@@ -118,7 +118,8 @@ function movePlayer(dt) {
   const v = (keys.has('ShiftLeft') ? 4.4 : 2.3) * dt, c = Math.cos(look.yaw), s = Math.sin(look.yaw), dx = (mx * c + mz * s) * v, dz = (-mx * s + mz * c) * v, p = G.p;
   G.bob = l > .1 ? (G.bob || 0) + v * 4.4 : 0;
   if (G.where === 'station') {
-    const n = { x: p.x + dx, z: p.z + dz };
+    const esc = G.level === 'ramp' && Math.abs(p.x) > 1.05 ? (p.x > 0 ? 1 : -1) * Math.sign(p.z) * .5 * dt : 0; // 電扶梯：右上左下
+    const n = { x: p.x + dx, z: p.z + dz + esc };
     // 分軸處理，貼牆時可滑動
     for (const [x, z] of [[n.x, p.z], [null, n.z]]) { const X = x ?? p.x; if (stationMove(X, z)) { if (G.where !== 'station') return; p.x = X; p.z = z; } }
     const { z0, z1 } = STAIR; p.y = G.level === 'platform' ? FY : G.level === 'concourse' ? CY : FY + (CY - FY) * clamp((Math.abs(p.z) - z0) / (z1 - z0), 0, 1);
@@ -128,10 +129,10 @@ function stationMove(x, z) {
   const p = G.p, az = Math.abs(z), oz = Math.abs(p.z), { z0, z1, x: sx } = STAIR;
   if (G.level === 'ramp') { if (Math.abs(x) > sx - .3) return false; if (az < z0) G.level = 'platform'; else if (az > z1) G.level = 'concourse'; return true; }
   if (Math.abs(x) < 1.3 && az < 1.3) return false;
+  for (const [lv, a, b, c, e] of world.stations.get(G.focus)?.blocks || []) if (lv === G.level && x > a - .2 && x < b + .2 && z > c - .2 && z < e + .2 && !(p.x > a - .2 && p.x < b + .2 && p.z > c - .2 && p.z < e + .2)) return false;
   const inStair = Math.abs(x) < sx + .25 && az > z0 && az < z1;
   if (G.level === 'platform') {
     if (inStair) { if (oz <= z0 + .01 && Math.abs(x) < sx - .3) { G.level = 'ramp'; return true; } return false; }
-    if (Math.abs(x) < .65 && az > 31 && az < 70) return false;
     if (az > 71.4) return false;
     if (Math.abs(x) > PX - .4) { const d = Math.sign(x), door = DOORS_Z.find(q => Math.abs(q - z) < .6), t = door != null && trainAt(d); if (!t) return false; if (Math.abs(x) > PX + .15) board(t, x, z); return true; }
     return true;
@@ -140,7 +141,7 @@ function stationMove(x, z) {
   if (inStair) { if (oz >= z1 - .01 && Math.abs(x) < sx - .3) { G.level = 'ramp'; return true; } return false; }
   if (Math.abs(x) > 9.3 || az > END_Z - .2) return false;
   if (Math.abs(az - GATE_Z) < .95) { // 閘門
-    if (x > 6.2 || x < -8.1) return false;
+    if (x > 5.4 || x < -8.1) return false;
     if (Math.abs(((x + 8.4) % 2) - 1) > .72) return false;
     const crossing = (oz - GATE_Z) * (az - GATE_Z) <= 0 && oz !== az;
     if (crossing) { if (!G.inPaid && az < oz) { G.inPaid = true; G.entry = G.focus; G.t0 = performance.now(); sfx.gate(); toast(`悠遊卡 進站　${STATIONS[G.focus].zh}`, 'good'); } else if (G.inPaid && az > oz) { G.inPaid = false; sfx.gate(true); G.exit = true; } }
@@ -208,7 +209,7 @@ function hud() {
     $('lever').style.setProperty('--n', (4 - (t.eb ? -8 : t.notch)) / 12); setText('btnDoor', t.doorCmd ? '關門' : '開門'); $('btnDoor').classList.toggle('hot', (t.doorCmd && G.left < 0) || (!dw && t.v === 0 && Math.abs(t.dist) < 1.5)); $('btnRev').classList.toggle('hot', t.rev);
   } else {
     const i = t ? t.target : G.focus; setText('stName', STATIONS[i].zh); setText('stEn', STATIONS[i].en); setText('stCode', STATIONS[i].code); setText('stLabel', t ? (t.state === 'dwell' ? '停靠中' : '下一站') : '目前車站');
-    let hint = ''; if (t) hint = t.state === 'dwell' ? (t.last ? '終點站，請下車' : '車門開啟時可從左側下車') : `往 ${terminal(t.dir).zh}　${Math.round(t.v * 3.6)} km/h　${G.seat != null ? '' : '按 E 找空位坐下'}`; else if (!G.inPaid) hint = '通過閘門進站'; else if (G.level === 'concourse') hint = '走樓梯往月台，或通過閘門出站'; else hint = `${G.p.x > 0 ? '1' : '2'} 月台　${terminal(G.p.x > 0 ? 1 : -1).i === G.focus ? '終點月台' : '往 ' + terminal(G.p.x > 0 ? 1 : -1).zh}`;
+    let hint = ''; if (t) hint = t.state === 'dwell' ? (t.last ? '終點站，請下車' : '車門開啟時可從左側下車') : `往 ${terminal(t.dir).zh}　${Math.round(t.v * 3.6)} km/h　${G.seat != null ? '' : '按 E 找空位坐下'}`; else if (!G.inPaid) hint = '通過閘門進站'; else if (G.level === 'concourse') hint = '走樓梯往月台，或通過閘門出站'; else hint = `${(s => (s.plat || [1, 2])[G.p.x > 0 ? 0 : 1])(STATIONS[G.focus])} 月台　${terminal(G.p.x > 0 ? 1 : -1).i === G.focus ? '終點月台' : '往 ' + terminal(G.p.x > 0 ? 1 : -1).zh}`;
     setText('dist', hint); $('btnSit').hidden = $('btnFast').hidden = !t; $('btnFast').classList.toggle('hot', !!G.fast); setText('btnSit', G.seat != null ? '站起' : '坐下');
   }
 }
@@ -226,12 +227,15 @@ function placeCamera() {
   camera.position.copy(V).applyMatrix4(parent.matrixWorld); E.set(pitch, yaw, 0); camera.quaternion.copy(parent.getWorldQuaternion(Q)).multiply(new THREE.Quaternion().setFromEuler(E));
   if (t && t.v > 3) camera.position.y += Math.sin(performance.now() * .021) * .0012 * Math.min(1, t.v / 15);
 }
+// 陰影光源跟著鏡頭，位置壓在天花板下緣
+const SD = new THREE.Vector3(.13, 1, .1).normalize();
+function aimSun() { const st = G?.where === 'station' ? stLocal(G.focus) : null, y = G ? (st ? (G.level === 'concourse' ? CY + 2.9 : G.level === 'ramp' ? G.p.y + 2.5 : 4.3) + st.position.y : camera.position.y + 1.6) : 4.3; sun.target.position.copy(camera.position); sun.target.position.y = y - 3.3; sun.position.copy(sun.target.position).addScaledVector(SD, 3.3 / SD.y); }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
   if (G && !paused && !G.over) tick(dt);
   else if (!G) idle(now / 1000);
-  renderer.render(scene, camera);
+  aimSun(); renderer.render(scene, camera);
 }
 let idleI = 11; function idle(t) { const st = world.stations.get(idleI) || (world.update(line.stationS[idleI], 1, true), world.station(idleI)); st.update(.016, {}); camera.position.set(2.9 + Math.sin(t * .05) * .8, FY + 1.75, 62 - (t * .5) % 26).applyMatrix4(st.group.matrixWorld); E.set(0, .1 + Math.sin(t * .08) * .22, 0); camera.quaternion.copy(st.group.quaternion).multiply(new THREE.Quaternion().setFromEuler(E)); head.intensity = 0; }
 function tick(dt) {
@@ -242,6 +246,7 @@ function tick(dt) {
   const my = G.my; for (const x of G.trains) x.model.update(x, line, dt, x === my || !my);
   const s = my ? my.dir * (my.u - 60) : line.stationS[G.focus]; world.update(s, my ? my.dir : 1, false);
   const doors = {}; for (const d of [1, -1]) for (const [i, st] of world.stations) { const x = G.trains.find(q => q.dir === d && q.target === i && (q.state === 'dwell' || q.door > 0) && Math.abs(q.dist) < 2); st.setDoor(d, x ? x.door : 0); if (x) (doors[i] ??= {})[d] = x.door; }
+  for (const [i, st] of world.stations) { st.alert = {}; for (const t of [G.train, G.my, ...(G.trains || [])]) if (t && t.target === i && (t.state === 'run' && t.stopU - t.u < 230 || t.state === 'dwell' && t.door > 0 && t.door < 1 && t.doorCmd === 0)) st.alert[t.dir] = true; }
   for (const [i, st] of world.stations) st.update(dt, doors[i] || {});
   const L = my || G.trains.find(x => x.state === 'run') || G.trains[0]; if (L) { const c = L.model.cars[0]; head.intensity = 260; head.position.set(0, 2.2, -CAR_LEN / 2 - .6).applyMatrix4(c.matrixWorld); head.target.position.set(0, .6, -CAR_LEN / 2 - 40).applyMatrix4(c.matrixWorld); } else head.intensity = 0;
   if (my) sfx.run(my.v, my.a, G.view === 2 ? .8 : 1); else { const q = G.trains.filter(x => Math.abs(x.dist) < 320 || x.state === 'run').sort((a, b) => b.v - a.v)[0]; sfx.run(q?.v || 0, q?.a || 0, q ? (G.level === 'platform' ? .8 : .25) * Math.max(0, 1 - Math.abs(q.u - 70 - q.dir * line.stationS[G.focus]) / 420) : 0); }
@@ -249,7 +254,7 @@ function tick(dt) {
 }
 
 // ── 輸入 ───────────────────────────────────────────
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, $('quality').value === 'high' ? 2 : 1)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 66; camera.updateProjectionMatrix(); }
+function resize() { const hi = $('quality').value === 'high'; if (renderer.shadowMap.enabled !== hi) { renderer.shadowMap.enabled = sun.castShadow = hi; sun.intensity = hi ? 1.7 : .5; sky.intensity = hi ? .62 : 1.1; sky.groundColor.set(hi ? '#e6e2da' : '#9a968e'); scene.traverse(o => o.material && (o.material.needsUpdate = true)); } const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, $('quality').value === 'high' ? 2 : 1)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 66; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
 const act = {
   door: driveDoors, up: () => setNotch(G.my.notch + 1), down: () => setNotch(G.my.notch - 1), neutral: () => setNotch(0),
