@@ -20,7 +20,7 @@ function sideShape(M, b, s, cabEnd) {
     const w = z1 - z0, z = (z0 + z1) / 2; if (w < .02) return;
     b.box(M.steel, .05, SILL - Y0 + .16, w, x, (SILL + Y0 - .16) / 2, z);
     b.box(M.interior, .03, SILL - Y0, w, x - s * .06, (SILL + Y0) / 2, z);
-    b.box(M.blue, .054, .2, w, x, SILL - .16, z);
+    b.box(M.blue, .054, .4, w, x, SILL - .42, z); b.box(M.white, .056, .16, w, x, EAVE - .08, z);
     b.box(M.steel, .05, EAVE - WTOP, w, x, (EAVE + WTOP) / 2, z);
     b.box(M.interior, .03, EAVE - WTOP, w, x - s * .06, (EAVE + WTOP) / 2, z);
     if (!win) { b.box(M.steel, .05, WTOP - SILL, w, x, (WTOP + SILL) / 2, z); b.box(M.interior, .03, WTOP - SILL, w, x - s * .06, (WTOP + SILL) / 2, z); return; }
@@ -33,6 +33,7 @@ function sideShape(M, b, s, cabEnd) {
   for (let i = 0; i < e.length; i += 2) panel(e[i], e[i + 1], i > 0 && i < 8);
   for (const z of DOOR_Z) {
     b.box(M.steel, .05, EAVE - DTOP, DW * 2, x, (EAVE + DTOP) / 2, z);
+    b.box(M.white, .056, .16, DW * 2, x, EAVE - .08, z); b.box(M.sticker, .058, .13, DW * 2 - .06, x, DTOP + .08, z);
     b.box(M.interior, .22, .34, DW * 2 + .3, x - s * .14, DTOP + .16, z);
     b.box(M.yellow, .12, .012, DW * 2, x - s * .06, Y0 + .008, z);
     for (const q of [-1, 1]) b.box(M.black, .07, DTOP - Y0, .035, x, (DTOP + Y0) / 2, z + q * DW);
@@ -87,16 +88,16 @@ function buildCar(M, cab) {
     b.box(M.interior, 1.05, 2.2, .06, -1.05, Y0 + 1.1, -CABZ); b.box(M.interior, 1.05, 2.2, .06, 1.05, Y0 + 1.1, -CABZ); b.box(M.interior, 1.05, .3, .06, 0, Y0 + 2.05, -CABZ);
     b.box(M.slat, 1.05, 1.92, .05, 0, Y0 + .96, -CABZ);
     const zf = -H2 - .02;
-    b.box(M.steel, 3.2, .98, .12, 0, Y0 + .3, zf); b.box(M.blue, 3.22, .22, .125, 0, SILL - .17, zf);
+    b.box(M.white, 3.2, .98, .12, 0, Y0 + .3, zf); b.box(M.blue, 3.22, .09, .125, 0, SILL - .12, zf); b.box(M.frame, 3.21, .1, .13, 0, SILL - .02, zf);
     b.box(M.black, 3.2, .3, .14, 0, Y0 - .25, zf);
     const rake = -.13, wy = (SILL + EAVE) / 2, wh = EAVE - SILL + .02;
     b.box(M.shield, 2.96, wh, .03, 0, wy, zf + .1, -rake);
     for (const s of [-1, 1]) b.box(M.black, .13, wh, .09, s * 1.535, wy, zf + .1, -rake);
     for (const s of [-1, 1]) b.box(M.black, .035, wh, .05, s * .42, wy, zf + .1, -rake);
     b.box(M.black, 3.2, .5, .1, 0, EAVE + .04, zf + .17, -rake);
-    for (const s of [-1, 1]) { b.box(M.black, .62, .24, .06, s * 1.18, Y0 + .3, zf - .06); b.cyl(M.head, .085, .05, s * 1.32, Y0 + .3, zf - .09, Math.PI / 2, 0, 0, 16); b.cyl(M.tail, .05, .04, s * 1.05, Y0 + .3, zf - .09, Math.PI / 2, 0, 0, 14); }
+    for (const s of [-1, 1]) { b.box(M.frame, .56, .25, .06, s * 1.2, Y0 + .22, zf - .05); b.box(M.warm, .26, .19, .05, s * 1.32, Y0 + .22, zf - .07); b.cyl(M.tail, .055, .04, s * 1.05, Y0 + .22, zf - .08, Math.PI / 2, 0, 0, 14); b.cyl(M.amber, .055, .05, s * 1.3, EAVE + .02, -H2 - .02, Math.PI / 2, 0, 0, 14); }
     b.box(M.dark, .3, .3, .6, 0, Y0 - .3, zf - .25); b.cyl(M.steel, .16, .12, 0, Y0 - .3, zf - .58, Math.PI / 2);
-    b.box(M.black, 1.7, .27, .06, 0, EAVE - .11, -H2 - .02);
+    b.box(M.frame, 2.95, .27, .06, 0, EAVE - .11, -H2 - .02);
     // 操作台
     b.box(M.dark, 2.9, .72, .62, 0, Y0 + .36, zf + .5); b.box(M.desk, 2.9, .05, .74, 0, Y0 + .76, zf + .55, .22);
     b.box(M.black, 1.75, .36, .05, .5, Y0 + .93, zf + .36, -.55); b.box(M.desk, 2.9, .1, .2, 0, Y0 + .82, zf + .22);
@@ -115,7 +116,7 @@ export class TrainModel {
     P.mid ??= buildCar(M, false); P.cab ??= buildCar(M, true);
     if (!P.door) {
       const f = new Batch(), hh = DTOP - Y0;
-      f.box(M.steel, .045, hh * .47, DW, 0, hh * .235, 0).box(M.blue, .05, .2, DW, 0, SILL - .16 - Y0, 0).box(M.steel, .045, hh * .1, DW, 0, hh * .95, 0);
+      f.box(M.steel, .045, hh * .47, DW, 0, hh * .235, 0).box(M.blue, .05, .4, DW, 0, SILL - .42 - Y0, 0).box(M.steel, .045, hh * .1, DW, 0, hh * .95, 0);
       for (const s of [-1, 1]) f.box(M.steel, .045, hh * .43, .13, 0, hh * .685, s * (DW / 2 - .065));
       f.box(M.glass, .015, hh * .43, DW - .26, 0, hh * .685, 0);
       P.door = f.build(); P.crowds = [0, 1, 2].map(() => this.makeCrowd(crowd));
@@ -123,7 +124,7 @@ export class TrainModel {
       P.crowds.forEach(c => c.geo.shared = true);
     }
     this.leds = canvasTex(1024, 64, () => {}); this.ledMat = own(new THREE.MeshBasicMaterial({ map: this.leds, toneMapped: false }));
-    this.front = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#0a0a08'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffb52e'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, terminal(dir).zh, w / 2, h / 2 + 2, w - 20, 50); });
+    this.front = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#050a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fb0ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, terminal(dir).zh, w / 2, h / 2 + 2, w - 20, 50); });
     this.frontMat = own(new THREE.MeshBasicMaterial({ map: this.front, toneMapped: false }));
     this.mapMat = own(new THREE.MeshBasicMaterial({ map: canvasTex(2048, 200, () => {}), color: '#e6e6e6' }));
     this.doors = [];
@@ -134,10 +135,12 @@ export class TrainModel {
       car.add(body);
       for (const part of P.door.children) { const d = new THREE.InstancedMesh(part.geometry, part.material, 16); d.frustumCulled = false; d.renderOrder = part.renderOrder; car.add(d); this.doors.push(d); }
       for (const s of [-1, 1]) DOOR_Z.forEach((z, k) => { const m = new THREE.Mesh(k % 2 ? ledG : mapG, k % 2 ? this.ledMat : this.mapMat); m.position.set(s * (HW - .262), DTOP + .17, z); m.rotation.y = -s * Math.PI / 2; car.add(m); });
-      if (hasCab(i)) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .2), this.frontMat); const e = flip ? 1 : -1; m.position.y = EAVE - .11; m.rotation.y = flip ? 0 : Math.PI; m.position.z = e * (H2 + .06); car.add(m); }
+      if (hasCab(i)) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .19), this.frontMat); const e = flip ? 1 : -1; m.position.y = EAVE - .11; m.position.x = -(flip ? 1 : -1) * -.62; m.rotation.y = flip ? 0 : Math.PI; m.position.z = e * (H2 + .06); car.add(m); }
       const c = P.crowds[i % 3], p = new THREE.Mesh(c.geo, M.skin); car.add(p); this.taken.push(c.taken);
       this.cars.push(car); this.group.add(car);
     }
+    // 車側終點顯示器
+    const sideG = new THREE.PlaneGeometry(.95, .13); for (const car of this.cars) for (const s of [-1, 1]) { const m = new THREE.Mesh(sideG, this.frontMat); m.position.set(s * (HW + .02), WTOP - .1, 0); m.rotation.y = s * Math.PI / 2; car.add(m); }
     this.setDoor(0);
   }
   makeCrowd(k) {

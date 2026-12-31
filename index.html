@@ -19,14 +19,14 @@
     <div class="row"><label for="vol">音量</label><input id="vol" type="range" min="0" max="1" step=".05" value=".8"></div>
     <div class="row"><label for="quality">畫質</label><select id="quality"><option value="high">高</option><option value="low">省電</option></select></div>
     <button id="go" class="primary">出發</button>
-    <div id="help"><p class="d">W 出力　S 煞車　N 惰行　D 開關門　空白鍵 緊急煞車　R 後退　C 視角　H 喇叭</p><p class="r">WASD 走動　拖曳轉頭　Shift 快走　E 坐下　F 快轉到下一站</p></div>
+    <div id="help"><p class="d">W 出力　S 煞車　N 惰行　D 開關門　空白鍵 緊急煞車　R 後退　C 視角　H 喇叭　B 關門廣播</p><p class="r">WASD 走動　拖曳轉頭　Shift 快走　E 坐下　F 快轉到下一站</p><p class="credit">廣播與音效原始音檔版權為臺北捷運公司所有，取自 <a href="https://petrix.me/trtc" target="_blank" rel="noopener">Petrix Huang 台北捷運廣播模擬程式</a>（<a href="https://www.youtube.com/PetrixHuangChannel" target="_blank" rel="noopener">YouTube</a>）</p></div>
   </div>
 </main>
 <div id="hud" hidden>
   <section id="info"><span class="bl" id="stCode"></span><div><small id="stLabel"></small><b id="stName"></b><i id="stEn"></i></div><div class="side"><span id="dist"></span><span id="sched" class="drive"></span></div></section>
   <div id="tr"><span id="score" class="drive"></span><button data-act="pause" aria-label="暫停">❚❚</button></div>
   <div class="drive" id="gaugeBox"><canvas id="gauge" width="480" height="480"></canvas><span id="limit"></span></div>
-  <div class="drive" id="ctrl"><div class="btns"><button id="btnDoor" data-act="door">開門</button><button data-act="view">視角</button><button data-act="horn">喇叭</button><button id="btnRev" data-act="rev">後退</button><button class="eb" data-act="eb">緊急</button></div><div id="leverBox"><output id="notch">N</output><div id="lever"><span>P4</span><span>N</span><span>B7</span><span>EB</span><i></i></div></div></div>
+  <div class="drive" id="ctrl"><div class="btns"><button id="btnDoor" data-act="door">開門</button><button data-act="view">視角</button><button data-act="horn">喇叭</button><button data-act="pa">廣播</button><button id="btnRev" data-act="rev">後退</button><button class="eb" data-act="eb">緊急</button></div><div id="leverBox"><output id="notch">N</output><div id="lever"><span>P4</span><span>N</span><span>B7</span><span>EB</span><i></i></div></div></div>
   <div class="ride" id="joy"><i></i></div><div class="ride btns" id="rideBtns"><button id="btnSit" data-act="sit">坐下</button><button id="btnFast" data-act="fast">快轉</button></div>
 </div>
 <div id="caption" hidden aria-live="polite"></div><div id="toast" hidden></div>

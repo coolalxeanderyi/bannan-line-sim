@@ -1,1 +1,9 @@
-{ "files": {} }
+{
+  "files": {
+    "arrive_BL12": "arrive_BL12.mp3",
+    "closing": "closing.mp3",
+    "psa_1": "psa_priority_seat.mp3",
+    "psa_2": "psa_no_food.mp3"
+  },
+  "sfx": { "open": "door_open.mp3", "close": "door_close.mp3", "alert": "alert.mp3" }
+}

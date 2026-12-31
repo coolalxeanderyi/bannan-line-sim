@@ -12,6 +12,9 @@ export class Sfx {
     this.mot = [1, 2.01, 3.98].map((k, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = i ? 'triangle' : 'sawtooth'; g.gain.value = 0; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; o.connect(f).connect(g).connect(this.master); o.start(); return { o, g, k }; });
   }
   volume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  // 真實錄音音效
+  load(names = {}) { this.buf ??= {}; for (const [k, f] of Object.entries(names)) if (!(k in this.buf)) { this.buf[k] = null; fetch('audio/' + f).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(b => this.buf[k] = b).catch(() => {}); } }
+  play(k, g = .9) { const b = this.buf?.[k]; if (!b) return false; const s = this.ctx.createBufferSource(), a = this.ctx.createGain(); a.gain.value = g; s.buffer = b; s.connect(a).connect(this.master); s.start(); return true; }
   // 隨車速與加速度變化；inside: 0 車外遠處 ~ 1 車內
   run(v, a, inside) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (p, x) => p.setTargetAtTime(x, t, .08), k = v / 22;
@@ -38,29 +41,30 @@ export class Sfx {
 const other = s => s.transfers.map(k => TRANSFERS[k]);
 export function script(kind, i, dir) {
   const s = STATIONS[i], T = terminal(dir), o = other(s), last = T.i === i, l = [];
-  if (kind === 'next') {
-    l.push(['zh-TW', `下一站，${s.zh}。`], ['en-US', `Next station, ${s.en}.`]);
-  } else if (kind === 'arrive') {
-    if (last) l.push(['zh-TW', `終點站，${s.zh}，到了。請所有旅客下車，謝謝您的搭乘。`], ['en-US', `We have arrived at the terminal station, ${s.en}. All passengers please exit the train.`]);
-    else l.push(['zh-TW', `${s.zh}，${s.zh}站。`], ['en-US', `${s.en}.`]);
-    if (o.length) l.push(['zh-TW', `轉乘${o.map(x => x.zh).join('、')}的旅客，請在本站換車。`], ['en-US', `Please change here for ${o.map(x => x.en).join(', ')}.`]);
-  } else if (kind === 'platform') {
-    l.push(['zh-TW', `往${T.zh}的列車即將進站，請在候車線內候車，並先讓車上旅客下車。`], ['en-US', `The train to ${T.en} is arriving. Please stand behind the line and let passengers exit first.`]);
-  } else if (kind === 'closing') l.push(['zh-TW', '車門即將關閉。'], ['en-US', 'Doors are closing.']);
+  if (kind === 'next') l.push(['zh-TW', `下一站，${s.zh}。`], ['en-US', `Next station, ${s.en}.`]);
+  else if (kind === 'arrive') { // 句型依實際錄音：站名與轉乘，國語後接英語，最後報開門側
+    l.push(['zh-TW', `${last ? '終點站，' : ''}${s.zh}${o.length ? `，轉乘${o.map(x => x.zh).join('、')}，請在本站換車` : ''}。`]);
+    l.push(['en-US', `${s.en}${last ? ', Terminal Station' : ''}.${o.length ? ` Transfer station for the ${o.map(x => x.en).join(', ').replace(/, ([^,]*)$/, ', and $1')}.` : ''}`], ['zh-TW', '左側開門。']);
+  } else if (kind === 'platform') l.push(['zh-TW', `往${T.zh}的列車即將進站，請勿跨越黃線。`], ['en-US', `The train to ${T.en} is approaching. Please stand behind the yellow line.`]);
+  else if (kind === 'closing') l.push(['zh-TW', '車門即將關閉。'], ['en-US', 'Doors closing.']);
+  else if (kind === 'psa_1') l.push(['zh-TW', '您好，請發揮愛心，將座位優先禮讓給需要的旅客，謝謝。'], ['en-US', 'Please give your seat to those in need.']);
+  else if (kind === 'psa_2') l.push(['zh-TW', '您好，在車站及列車上請勿吸菸、飲食、嚼食口香糖或檳榔，謝謝。'], ['en-US', 'Please do not smoke, eat, drink, chew gum or betel nut in the Taipei Metro system. Thank you.']);
   return l;
 }
 export class Announcer {
-  constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, queue: [], busy: false, tts: true, vol: 1 }); }
-  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) this.files = (await r.json()).files || {}; } catch { /* 沒有音檔時使用語音合成 */ } }
+  constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, sfxNames: {}, queue: [], busy: false, tts: true, vol: 1 }); }
+  async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; } } catch { /* 沒有音檔時使用語音合成 */ } }
+  has(kind, i, dir) { const c = STATIONS[i].code, d = dir > 0 ? 'E' : 'W', f = this.files; return f[`${kind}_${c}_${d}`] || f[`${kind}_${c}`] || f[`${kind}_${d}`] || f[kind]; }
   say(kind, i, dir) {
-    const c = STATIONS[i].code, d = dir > 0 ? 'E' : 'W', file = this.files[`${kind}_${c}_${d}`] || this.files[`${kind}_${c}`] || this.files[`${kind}_${d}`] || this.files[kind];
+    const file = this.has(kind, i, dir);
+    if (kind === 'arrive' && this.current?.startsWith('psa')) this.stop();
     if (this.queue.length > 1) this.queue.shift();
     this.queue.push({ kind, lines: script(kind, i, dir), file }); if (!this.busy) this.next();
   }
-  stop() { this.queue = []; this.token = {}; this.el?.pause(); window.speechSynthesis?.cancel(); this.busy = false; this.onCaption(''); }
+  stop() { this.queue = []; this.token = {}; this.el?.pause(); window.speechSynthesis?.cancel(); this.busy = false; this.current = null; this.onCaption(''); }
   async next() {
-    const q = this.queue.shift(); if (!q) { this.busy = false; this.onCaption(''); return; }
-    this.busy = true; const tk = this.token = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    const q = this.queue.shift(); if (!q) { this.busy = false; this.current = null; this.onCaption(''); return; }
+    this.busy = true; this.current = q.kind; const tk = this.token = {}, wait = ms => new Promise(r => setTimeout(r, ms));
     if (q.file) {
       this.onCaption(q.lines.map(x => x[1]).join('　'));
       for (const f of [].concat(q.file)) { if (this.token !== tk) return; await new Promise(r => { const a = this.el = new Audio('audio/' + f); a.volume = this.vol; a.onended = a.onerror = r; a.play().catch(r); }); }

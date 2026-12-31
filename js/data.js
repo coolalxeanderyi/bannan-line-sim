@@ -1,41 +1,71 @@
 // 板南線車站資料。座標為近似值（公尺級誤差），用來產生路線形狀與站距。
 const T = {
-  R: { zh: '淡水信義線', en: 'Tamsui-Xinyi Line', color: '#e3002c' },
-  G: { zh: '松山新店線', en: 'Songshan-Xindian Line', color: '#008659' },
-  O: { zh: '中和新蘆線', en: 'Zhonghe-Xinlu Line', color: '#f8b61c' },
-  BR: { zh: '文湖線', en: 'Wenhu Line', color: '#c48c31' },
+  R: { zh: '淡水信義線', en: 'Red Line', color: '#e3002c' },
+  G: { zh: '松山新店線', en: 'Green Line', color: '#008659' },
+  O: { zh: '中和新蘆線', en: 'Orange Line', color: '#f8b61c' },
+  BR: { zh: '文湖線', en: 'Brown Line', color: '#c48c31' },
   Y: { zh: '環狀線', en: 'Circular Line', color: '#fedb00' },
-  TRA: { zh: '臺鐵', en: 'Taiwan Railway', color: '#1c3f94' },
-  HSR: { zh: '高鐵', en: 'High Speed Rail', color: '#ca4f0f' },
-  A: { zh: '機場捷運', en: 'Taoyuan Airport MRT', color: '#8246af' },
+  TRA: { zh: '臺鐵', en: 'Taiwan Railways', color: '#1c3f94' },
+  HSR: { zh: '高鐵', en: 'Taiwan High Speed Rail', color: '#ca4f0f' },
+  A: { zh: '桃園機場捷運', en: 'Taoyuan Airport MRT', color: '#8246af' },
 };
 export const TRANSFERS = T;
-// [代碼, 中文, 英文, 緯度, 經度, 轉乘, 主題色, 牆面樣式]
+// [代碼, 中文, 英文, 緯度, 經度, 轉乘]
 export const STATIONS = [
-  ['BL01', '頂埔', 'Dingpu', 24.9601, 121.4205, [], '#7fa7b8', 'panel'],
-  ['BL02', '永寧', 'Yongning', 24.9668, 121.4361, [], '#8fb08a', 'panel'],
-  ['BL03', '土城', 'Tucheng', 24.9732, 121.4443, [], '#c9a46a', 'panel'],
-  ['BL04', '海山', 'Haishan', 24.9853, 121.4487, [], '#6f9fc0', 'panel'],
-  ['BL05', '亞東醫院', 'Far Eastern Hospital', 24.9982, 121.4525, [], '#9bb7a4', 'panel'],
-  ['BL06', '府中', 'Fuzhong', 25.0084, 121.4593, [], '#b98f7a', 'tile'],
-  ['BL07', '板橋', 'Banqiao', 25.0133, 121.4623, ['Y', 'TRA', 'HSR'], '#7d93b5', 'panel'],
-  ['BL08', '新埔', 'Xinpu', 25.0235, 121.4684, [], '#c08f94', 'tile'],
-  ['BL09', '江子翠', 'Jiangzicui', 25.0300, 121.4724, [], '#5fa39a', 'tile'],
-  ['BL10', '龍山寺', 'Longshan Temple', 25.0353, 121.4998, [], '#a63d32', 'temple'],
-  ['BL11', '西門', 'Ximen', 25.0420, 121.5082, ['G'], '#b0725f', 'tile'],
-  ['BL12', '台北車站', 'Taipei Main Station', 25.0463, 121.5175, ['R', 'TRA', 'HSR', 'A'], '#8d99a6', 'tile'],
-  ['BL13', '善導寺', 'Shandao Temple', 25.0449, 121.5234, [], '#b59a6b', 'tile'],
-  ['BL14', '忠孝新生', 'Zhongxiao Xinsheng', 25.0423, 121.5329, ['O'], '#7aa0a8', 'tile'],
-  ['BL15', '忠孝復興', 'Zhongxiao Fuxing', 25.0416, 121.5437, ['BR'], '#a88a70', 'tile'],
-  ['BL16', '忠孝敦化', 'Zhongxiao Dunhua', 25.0415, 121.5513, [], '#9a8fb0', 'tile'],
-  ['BL17', '國父紀念館', 'S.Y.S. Memorial Hall', 25.0413, 121.5578, [], '#c4a24a', 'tile'],
-  ['BL18', '市政府', 'Taipei City Hall', 25.0411, 121.5652, [], '#7f9ab3', 'panel'],
-  ['BL19', '永春', 'Yongchun', 25.0408, 121.5761, [], '#88ab8f', 'tile'],
-  ['BL20', '後山埤', 'Houshanpi', 25.0448, 121.5826, [], '#8a9c6a', 'tile'],
-  ['BL21', '昆陽', 'Kunyang', 25.0505, 121.5932, [], '#b38f9f', 'panel'],
-  ['BL22', '南港', 'Nangang', 25.0521, 121.6066, ['TRA', 'HSR'], '#d0915a', 'mural'],
-  ['BL23', '南港展覽館', 'Taipei Nangang Exhibition Center', 25.0553, 121.6175, ['BR'], '#6c9fc4', 'panel'],
-].map(([code, zh, en, lat, lon, transfers, theme, wall], i) => ({ i, code, zh, en, lat, lon, transfers, theme, wall }));
+  ['BL01', '頂埔', 'Dingpu', 24.9601, 121.4205, []],
+  ['BL02', '永寧', 'Yongning', 24.9668, 121.4361, []],
+  ['BL03', '土城', 'Tucheng', 24.9732, 121.4443, []],
+  ['BL04', '海山', 'Haishan', 24.9853, 121.4487, []],
+  ['BL05', '亞東醫院', 'Far Eastern Hospital', 24.9982, 121.4525, []],
+  ['BL06', '府中', 'Fuzhong', 25.0084, 121.4593, []],
+  ['BL07', '板橋', 'Banqiao', 25.0133, 121.4623, ['Y', 'TRA', 'HSR']],
+  ['BL08', '新埔', 'Xinpu', 25.0235, 121.4684, []],
+  ['BL09', '江子翠', 'Jiangzicui', 25.0300, 121.4724, []],
+  ['BL10', '龍山寺', 'Longshan Temple', 25.0353, 121.4998, []],
+  ['BL11', '西門', 'Ximen', 25.0420, 121.5082, ['G']],
+  ['BL12', '台北車站', 'Taipei Main Station', 25.0463, 121.5175, ['R', 'TRA', 'HSR', 'A']],
+  ['BL13', '善導寺', 'Shandao Temple', 25.0449, 121.5234, []],
+  ['BL14', '忠孝新生', 'Zhongxiao Xinsheng', 25.0423, 121.5329, ['O']],
+  ['BL15', '忠孝復興', 'Zhongxiao Fuxing', 25.0416, 121.5437, ['BR']],
+  ['BL16', '忠孝敦化', 'Zhongxiao Dunhua', 25.0415, 121.5513, []],
+  ['BL17', '國父紀念館', 'S.Y.S. Memorial Hall', 25.0413, 121.5578, []],
+  ['BL18', '市政府', 'Taipei City Hall', 25.0411, 121.5652, []],
+  ['BL19', '永春', 'Yongchun', 25.0408, 121.5761, []],
+  ['BL20', '後山埤', 'Houshanpi', 25.0448, 121.5826, []],
+  ['BL21', '昆陽', 'Kunyang', 25.0505, 121.5932, []],
+  ['BL22', '南港', 'Nangang', 25.0521, 121.6066, ['TRA', 'HSR']],
+  ['BL23', '南港展覽館', 'Taipei Nangang Exhibition Center', 25.0553, 121.6175, ['BR']],
+].map(([code, zh, en, lat, lon, transfers], i) => ({ i, code, zh, en, lat, lon, transfers }));
+
+// 各站外觀，對照實景影片整理。
+// wall 軌道側牆板色、alt 第二色、pat 牆面樣式、ceil 天花板樣式與色、col 柱型與色、floor 地坪色
+// full 全高式月台門、atrium 挑高中庭
+const LOOK = {
+  BL01: { wall: '#8f9599', ceil: ['linear', '#6d7376'], col: ['square', '#aeb3b5'], floor: '#97928d', full: 1 },
+  BL02: { wall: '#8d8074', ceil: ['gloss', '#b9bdbf'], col: ['steel', '#c3c8ca'], floor: '#c4bdb0' },
+  BL03: { wall: '#cfc6b0', ceil: ['panel', '#c9b891'], col: ['square', '#d6d2c6'], floor: '#cfcac0' },
+  BL04: { wall: '#e2e5e0', alt: '#7fabc2', pat: 'check', ceil: ['panel', '#c9ced0'], col: ['square', '#e4e6e2'], floor: '#cfc9bd' },
+  BL05: { wall: '#cdc7b6', ceil: ['panel', '#d5d2c8'], col: ['square', '#d9d6cc'], floor: '#cdc6b9' },
+  BL06: { wall: '#d9ccab', alt: '#3a6ea5', pat: 'stripe', ceil: ['linear', '#8d9294'], col: ['square', '#d8d2c2'], floor: '#c9c1b2' },
+  BL07: { wall: '#cbbd90', ceil: ['linear', '#7f8587'], col: ['square', '#d9d0ae'], floor: '#c6c0b5' },
+  BL08: { wall: '#8b7f76', ceil: ['tri', '#d9e2e8'], col: ['square', '#cfc9b4'], floor: '#cbc4b8' },
+  BL09: { wall: '#d9dbd8', ceil: ['linear', '#aeb4b7'], col: ['none', '#ccc'], floor: '#d2cec4', atrium: 1 },
+  BL10: { wall: '#5f4e44', ceil: ['coffer', '#ddd9cf'], col: ['square', '#e6e3da'], floor: '#c3b9ab' },
+  BL11: { wall: '#a87c56', ceil: ['panel', '#c9c6bd'], col: ['round', '#ebe4d2'], floor: '#bdb5a8' },
+  BL12: { wall: '#8d9296', ceil: ['panel', '#8a8782'], col: ['steel', '#9da2a5'], floor: '#a39c91' },
+  BL13: { wall: '#bab4a5', alt: '#2f4386', pat: 'stripe', ceil: ['panel', '#6e6a64'], col: ['round', '#c9ccce'], floor: '#cfcbc3' },
+  BL14: { wall: '#8d8985', ceil: ['panel', '#a59f97'], col: ['square', '#c9c5bd'], floor: '#c5b3a6' },
+  BL15: { wall: '#72685f', ceil: ['grid', '#c9b99c'], col: ['round', '#eeebe3'], floor: '#d0bfa9' },
+  BL16: { wall: '#aaa59b', alt: '#667077', pat: 'check', ceil: ['linear', '#777d80'], col: ['steel', '#b9bec0'], floor: '#cfcabf' },
+  BL17: { wall: '#626a68', ceil: ['panel', '#8d8b88'], col: ['square', '#b9bcbb'], floor: '#bcb5ab' },
+  BL18: { wall: '#c98f22', ceil: ['gloss', '#b4b9bc'], col: ['steel', '#c6cacb'], floor: '#b9b8b4', atrium: 1 },
+  BL19: { wall: '#2f6e45', ceil: ['panel', '#cfcdc4'], col: ['square', '#d5d8d0'], floor: '#cbc3b5' },
+  BL20: { wall: '#2b6f6e', ceil: ['panel', '#d6d3c9'], col: ['square', '#58b5ab'], floor: '#d0c8ba' },
+  BL21: { wall: '#b9a69c', ceil: ['linear', '#7b8082'], col: ['square', '#ebe9e4'], floor: '#cfcbc4' },
+  BL22: { wall: '#1b2f63', pat: 'mural', ceil: ['grid', '#a9b0b6'], col: ['steel', '#a9b6c2'], floor: '#dcd6c8' },
+  BL23: { wall: '#ccdadb', ceil: ['linear', '#b4bcbd'], col: ['square', '#c5dbe0'], floor: '#c9c6c0', full: 1 },
+};
+for (const s of STATIONS) s.look = LOOK[s.code];
 
 export const LINE_COLOR = '#0070bd';
 export const TRACK_X = 6.7;        // 軌道中心與路線中心距離

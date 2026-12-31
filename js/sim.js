@@ -8,7 +8,7 @@ const BRK = .75;
 export class TrainSim {
   constructor(line, dir, target, emit = () => {}) {
     Object.assign(this, { line, dir, target, emit, u: 0, v: 0, a: 0, door: 0, doorCmd: 0, auto: true, notch: 0, eb: false, rev: false, atp: false,
-      state: 'run', timer: 0, dwell: 24, hold: false, announced: false, nextSaid: true, done: false, closing: 0 });
+      state: 'run', timer: 0, dwell: 24, hold: false, lead: 330, announced: false, nextSaid: true, done: false, closing: 0 });
   }
   get stopU() { return this.line.stopU(this.target, this.dir); }
   get dist() { return this.stopU - this.u; }
@@ -27,7 +27,7 @@ export class TrainSim {
     return [vt, bind];
   }
   openDoors() { if (this.v === 0 && !this.closing) { this.doorCmd = 1; this.emit('open', this); } }
-  closeDoors() { if (this.doorCmd && !this.closing) { this.closing = 2.6; this.emit('closing', this); } }
+  closeDoors() { if (this.doorCmd && !this.closing) { this.closing = 4; this.emit('closing', this); } }
   advance() { // 出發，目標改為下一站
     this.state = 'run'; this.timer = 0; this.announced = false; this.nextSaid = false; this.from = this.target;
     if (this.last) { this.done = true; return; }
@@ -72,7 +72,7 @@ export class TrainSim {
 
     if (this.state === 'run' && !this.done) {
       if (!this.nextSaid && this.u - this.line.stopU(this.from, this.dir) > 110) { this.nextSaid = true; this.emit('next', this); }
-      if (!this.announced && this.dist < 330) { this.announced = true; this.emit('approach', this); }
+      if (!this.announced && this.dist < this.lead) { this.announced = true; this.emit('approach', this); }
     }
   }
 }

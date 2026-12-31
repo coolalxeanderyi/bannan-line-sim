@@ -56,18 +56,19 @@ export function makeMaterials() {
   const M = {
     steel: std('#d9dde0', .32, .55), white: std('#eef0f0', .45), blue: std(LINE_COLOR, .4), black: std('#14171a', .35), dark: std('#2b2f33', .8),
     roof: std('#a7adb2', .6, .3), under: std('#33363a', .9, .1), rubber: std('#1b1b1c', .9),
-    interior: std('#e9ebe8', .55), ceiling: std('#f4f5f3', .8), trainFloor: std('#ffffff', .6, 0, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7c8890'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .22); }, [1.4, 1.4]) }),
-    seat: std('#5f9fd0', .5), priority: std('#1d3f8c', .5), pole: std('#d5dadd', .2, .85), handle: std('#f2f2ee', .5), yellow: std('#f0b800', .6),
+    interior: std('#e9ebe8', .55), ceiling: std('#f4f5f3', .8), trainFloor: std('#ffffff', .6, 0, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9c8c0'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .16); }, [1.4, 1.4]) }),
+    seat: std('#74bfa8', .45), priority: std('#23479c', .5), pole: std('#d5dadd', .2, .85), handle: std('#f2f2ee', .5), yellow: std('#f0b800', .6),
     glass: new THREE.MeshStandardMaterial({ color: '#5d7480', roughness: .08, metalness: .1, transparent: true, opacity: .24, depthWrite: false, side: THREE.DoubleSide }),
     shield: new THREE.MeshStandardMaterial({ color: '#0c1318', roughness: .06, metalness: .3, transparent: true, opacity: .5, depthWrite: false }),
     psdGlass: new THREE.MeshStandardMaterial({ color: '#b6d0d6', roughness: .1, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }),
     lamp: glow('#fffdf4', 1.15), head: glow('#fffef2', 1.6), tail: glow('#ff2418', 1.3), green: glow('#35ff7a'), amber: glow('#ffb52e'), red: glow('#ff3a2c'),
     floor: std('#ffffff', .28, 0, { map: speck('#b9b6ae', .6, 'rgba(70,66,60,.55)') }),
     concourse: std('#ffffff', .25, 0, { map: speck('#cbc7be', .6, 'rgba(90,84,78,.45)') }),
-    tactile: std('#ffffff', .7, 0, { map: canvasTex(64, 64, (g) => { g.fillStyle = '#e2b21e'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#c4940c'; for (let i = 8; i < 64; i += 16) for (let j = 8; j < 64; j += 16) { g.beginPath(); g.arc(i, j, 4, 0, 7); g.fill(); } }, [.3, .3]) }),
+    tactile: std('#ffffff', .7, 0, { map: canvasTex(64, 64, (g) => { g.fillStyle = '#b5b0a8'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e6e3dc'; for (let i = 8; i < 64; i += 16) for (let j = 8; j < 64; j += 16) { g.beginPath(); g.arc(i, j, 4, 0, 7); g.fill(); } }, [.3, .3]) }),
     slat: std('#ffffff', .6, .2, { map: canvasTex(128, 128, (g) => { g.fillStyle = '#d4d6d4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8f9493'; for (let i = 0; i < 128; i += 32) g.fillRect(i, 0, 4, 128); }, [.8, .8]) }),
     concrete: std('#ffffff', .95, 0, { map: canvasTex(256, 256, (g) => { g.fillStyle = '#8b8985'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, 9000, .12); }, [3, 3]) }),
     rail: std('#a9a5a0', .3, .85), slab: std('#77746f', .95), escal: std('#8d9499', .35, .7), step: std('#ffffff', .7, .3, { map: canvasTex(64, 64, (g) => { g.fillStyle = '#5a6064'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#363b3e'; for (let i = 0; i < 64; i += 8) g.fillRect(i, 0, 3, 64); g.fillStyle = '#e0b020'; g.fillRect(0, 0, 64, 4); }, [.5, .4]) }),
+    orange: std('#d98a1f', .6), line: std('#f4f4f0', .6), cap: std('#1f86cf', .3), capRed: glow('#ff5a48', 1.1), sticker: std('#f3c21a', .5), ext: std('#c23127', .4), frame: std('#15181a', .4), voidc: std('#26282a', .95, 0, { envMapIntensity: .2 }), blueLed: glow('#2f6bff', 1.3), warm: glow('#ffe2a8', 1.6),
     desk: std('#4a5359', .85, 0, { envMapIntensity: .5 }), wood: std('#8d6a49', .6), skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }),
   };
   // 隧道環片，每 10 公尺一盞燈

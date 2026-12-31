@@ -34,14 +34,14 @@ function removeTrain(t) { t.model.dispose(); G.trains = G.trains.filter(x => x !
 const text = (t, kind) => { const s = STATIONS[t.target]; t.model.setText(kind === 'next' ? `下一站 ${s.zh}　Next Station ${s.en}　　往 ${terminal(t.dir).zh}` : `${s.zh}站 到了　${s.en}　　請小心月台間隙　Please mind the gap`); };
 function onTrain(e, t) {
   const mine = t === G.my, here = !mine && !G.my && t.target === G.focus;
-  if (e === 'next') { text(t, 'next'); t.model.setMap(t.target); if (mine) ann.say('next', t.target, t.dir); }
+  if (e === 'next') { t.lead = STATIONS[t.target].transfers.length ? 680 : 430; text(t, 'next'); t.model.setMap(t.target); if (mine) { if (ann.has('next', t.target, t.dir)) ann.say('next', t.target, t.dir); else if (t.dist > 1050 && Math.random() < .6) ann.say(Math.random() < .5 ? 'psa_1' : 'psa_2', t.target, t.dir); } }
   if (e === 'approach') {
     text(t, 'arrive'); if (mine) { ann.say('arrive', t.target, t.dir); if (G.mode === 'ride' && t.target > 0 && t.target < STATIONS.length - 1 && !G.trains.some(x => x.dir !== t.dir)) { const o = addTrain(-t.dir, t.target); o.placeAtStation(); o.timer = 6; o.dwell = 30; text(o, 'arrive'); } }
-    else if (here) ann.say('platform', t.target, t.dir);
+    else if (here) { sfx.play('alert', .5); ann.say('platform', t.target, t.dir); }
   }
   const near = mine || here;
-  if (near && e === 'closing') { sfx.closing(); if (ann.files.closing) ann.say('closing', t.target, t.dir); }
-  if (near && e === 'open') sfx.doorMove();
+  if (near && e === 'closing') sfx.play('close') || sfx.closing();
+  if (near && e === 'open') { sfx.play('open'); sfx.doorMove(); }
   if (near && e === 'closed') sfx.thud(.2, 60);
   if (mine && e === 'stop') { G.fast = false; }
 }
@@ -136,6 +136,7 @@ function stationMove(x, z) {
     if (Math.abs(x) > PX - .4) { const d = Math.sign(x), door = DOORS_Z.find(q => Math.abs(q - z) < .6), t = door != null && trainAt(d); if (!t) return false; if (Math.abs(x) > PX + .15) board(t, x, z); return true; }
     return true;
   }
+  if (STATIONS[G.focus].look.atrium && az < z1 && Math.abs(x) < 5.5 && !(Math.abs(x) < sx - .3 && oz >= z1 - .01)) return false;
   if (inStair) { if (oz >= z1 - .01 && Math.abs(x) < sx - .3) { G.level = 'ramp'; return true; } return false; }
   if (Math.abs(x) > 9.3 || az > END_Z - .2) return false;
   if (Math.abs(az - GATE_Z) < .95) { // 閘門
@@ -181,7 +182,7 @@ function showEnd(t, html) { ann.stop(); G.over = true; $('endTitle').textContent
 function reset() { if (G) for (const t of [...G.trains]) removeTrain(t); G = null; ann.stop(); keys.clear(); $('end').hidden = $('hud').hidden = true; $('caption').hidden = true; }
 export function start(o = {}) {
   Object.assign(opt, o); if (terminal(opt.dir).i === opt.from) opt.dir *= -1;
-  reset(); sfx.start(); G = { mode: opt.mode, trains: [], focus: opt.from, my: null }; const s0 = line.stationS[opt.from];
+  reset(); sfx.start(); sfx.load(ann.sfxNames); G = { mode: opt.mode, trains: [], focus: opt.from, my: null }; const s0 = line.stationS[opt.from];
   world.update(s0, opt.dir, true); opt.mode === 'drive' ? startDrive() : startRide();
   $('menu').hidden = true; $('hud').hidden = false; document.body.dataset.mode = opt.mode; paused = false; $('pause').hidden = true;
 }
@@ -254,12 +255,13 @@ const act = {
   door: driveDoors, up: () => setNotch(G.my.notch + 1), down: () => setNotch(G.my.notch - 1), neutral: () => setNotch(0),
   eb: () => { const t = G?.my; if (G?.mode === 'drive' && !t.eb) { t.eb = true; t.notch = -7; if (t.v > 0) G.harsh += 2; sfx.buzz(); } },
   rev: () => { const t = G?.my; if (G?.mode !== 'drive') return; if (t.v > 0) return toast('停車後才能切換方向', 'bad'); if (t.state === 'dwell') return; t.rev = !t.rev; toast(t.rev ? '後退（限 5 km/h）' : '前進'); },
+  pa: () => { if (G?.mode === 'drive' && !ann.busy) ann.say('closing', G.my.target, G.my.dir); },
   view: () => { if (G?.mode === 'drive') { G.view = (G.view + 1) % 3; look.yaw = 0; look.pitch = G.view ? 0 : -.06; } },
   sit, fast: () => { if (G?.my && G.mode === 'ride') { G.fast = !G.fast; } }, horn: () => { sfx.tone(370, 0, .7, .12, 'sawtooth'); sfx.tone(466, 0, .7, .1, 'sawtooth'); }, pause: () => setPause(!paused),
 };
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select')) return; if (!G || G.over) return; keys.add(e.code); if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') return act.pause(); if (paused) return;
-  if (G.mode === 'drive') { const m = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyN: 'neutral', KeyD: 'door', Space: 'eb', KeyC: 'view', KeyR: 'rev', KeyH: 'horn' }[e.code]; if (m && !(e.repeat && !/up|down/.test(m))) act[m](); }
+  if (G.mode === 'drive') { const m = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyN: 'neutral', KeyD: 'door', Space: 'eb', KeyC: 'view', KeyR: 'rev', KeyH: 'horn', KeyB: 'pa' }[e.code]; if (m && !(e.repeat && !/up|down/.test(m))) act[m](); }
   else if (!e.repeat) { const m = { KeyE: 'sit', KeyF: 'fast' }[e.code]; if (m) act[m](); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
