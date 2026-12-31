@@ -56,8 +56,11 @@ export function makeMaterials() {
   const M = {
     steel: std('#d9dde0', .32, .55), white: std('#eef0f0', .45), blue: std(LINE_COLOR, .4), black: std('#14171a', .35), dark: std('#2b2f33', .8),
     roof: std('#a7adb2', .6, .3), under: std('#33363a', .9, .1), rubber: std('#1b1b1c', .9),
-    interior: std('#e9ebe8', .55), ceiling: std('#f4f5f3', .8), trainFloor: std('#ffffff', .6, 0, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c9c8c0'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .16); }, [1.4, 1.4]) }),
-    seat: std('#74bfa8', .45), priority: std('#23479c', .5), pole: std('#d5dadd', .2, .85), handle: std('#f2f2ee', .5), yellow: std('#f0b800', .6),
+    interior: std('#e9ebe8', .55), ceiling: std('#f4f5f3', .8), trainFloor: std('#b9b9b5', .26, 0, { map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#cfd0cb'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .06); for (let i = 0; i < 1500; i++) { g.fillStyle = ['#6f7472', '#8f938f', '#a9aca6', '#e9eae5'][i % 4]; g.save(); g.translate(Math.random() * w, Math.random() * h); g.rotate(Math.random() * 3); g.fillRect(0, 0, 3 + Math.random() * 6, 1.4); g.restore(); } }, [1.2, 1.2]) }),
+    cream: std('#e9e2cf', .4, 0, { side: THREE.DoubleSide }), kick: std('#7d817f', .4, .5), teal: std('#2f8f97', .5), web: std('#6b5746', .8), bellow: std('#4a4d50', .85),
+    tint: new THREE.MeshStandardMaterial({ color: '#1d2a2e', roughness: .06, metalness: .1, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide }),
+    rib: std('#ffffff', .55, 0, { map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#e4ddc8'; g.fillRect(0, 0, w, h); for (const y of [16, 80]) for (const x of [8, 92, 176]) { g.fillStyle = '#b5ae99'; roundRect(g, x, y, 72, 30, 14); g.fill(); g.fillStyle = '#d5cdb7'; roundRect(g, x + 2, y + 9, 68, 21, 10); g.fill(); } }, [.84, .22]) }),
+    seat: std('#4fc3c8', .2), priority: std('#1b2766', .2), pole: std('#d5dadd', .2, .85), handle: std('#f2f2ee', .5), yellow: std('#f0b800', .6),
     glass: new THREE.MeshStandardMaterial({ color: '#5d7480', roughness: .08, metalness: .1, transparent: true, opacity: .24, depthWrite: false, side: THREE.DoubleSide }),
     shield: new THREE.MeshStandardMaterial({ color: '#0c1318', roughness: .06, metalness: .3, transparent: true, opacity: .5, depthWrite: false }),
     psdGlass: new THREE.MeshStandardMaterial({ color: '#b6d0d6', roughness: .1, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }),
@@ -69,7 +72,7 @@ export function makeMaterials() {
     concrete: std('#ffffff', .95, 0, { map: canvasTex(256, 256, (g) => { g.fillStyle = '#8b8985'; g.fillRect(0, 0, 256, 256); noise(g, 256, 256, 9000, .12); }, [3, 3]) }),
     rail: std('#a9a5a0', .3, .85), slab: std('#77746f', .95), escal: std('#8d9499', .35, .7), step: std('#ffffff', .7, .3, { map: canvasTex(64, 64, (g) => { g.fillStyle = '#5a6064'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#363b3e'; for (let i = 0; i < 64; i += 8) g.fillRect(i, 0, 3, 64); g.fillStyle = '#e0b020'; g.fillRect(0, 0, 64, 4); }, [.5, .4]) }),
     orange: std('#d98a1f', .6), line: std('#f4f4f0', .6), cap: std('#1f86cf', .3), capRed: glow('#ff5a48', 1.1), sticker: std('#f3c21a', .5), ext: std('#c23127', .4), frame: std('#15181a', .4), voidc: std('#26282a', .95, 0, { envMapIntensity: .2 }), blueLed: glow('#2f6bff', 1.3), warm: glow('#ffe2a8', 1.6),
-    bandc: std('#8a7466', .5), flap: new THREE.MeshStandardMaterial({ color: '#3f9be0', roughness: .15, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }), green2: std('#3f8f5a', .5), shutter: std('#9ea4a7', .4, .6),
+    leaf: new THREE.MeshStandardMaterial({ color: '#b9c6cc', roughness: .2, metalness: .6, transparent: true, opacity: .72 }), bandc: std('#8a7466', .5), flap: new THREE.MeshStandardMaterial({ color: '#3f9be0', roughness: .15, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }), green2: std('#3f8f5a', .5), shutter: std('#9ea4a7', .4, .6),
     desk: std('#4a5359', .85, 0, { envMapIntensity: .5 }), wood: std('#8d6a49', .6), skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }),
   };
   // 隧道環片，每 10 公尺一盞燈
@@ -100,19 +103,33 @@ export function chips(g, list, x, y, s) { for (const k of list) { const t = TRAN
 // 人物：頂點色低面數模型
 const PAL = { skin: ['#e8bd98', '#d9a77e', '#f0cbaa'], hair: ['#1d1816', '#2c201a', '#4a4543'], top: ['#3f5f86', '#c9c5bb', '#7e3b3b', '#49604b', '#2c2f36', '#b98a4c', '#8a7aa5', '#e2e4e6', '#4e8b8f'], leg: ['#24272e', '#3b4a63', '#6b6355', '#1b1b1d'] };
 const pick = a => a[Math.random() * a.length | 0];
-export function person(sit) {
-  const l = [], skin = pick(PAL.skin), top = pick(PAL.top), leg = pick(PAL.leg), hair = pick(PAL.hair), k = .92 + Math.random() * .14;
-  const add = (g, c, x, y, z, rx = 0, rz = 0) => { g = g.toNonIndexed(); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); g.scale(k, k, k); const n = g.attributes.position.count, col = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i++) q.toArray(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); l.push(g); };
-  const cap = (r, h) => new THREE.CapsuleGeometry(r, h, 3, 8), b = sit ? -.36 : 0; // 面向 -z
-  for (const s of [-1, 1]) {
-    if (sit) { add(cap(.075, .36), leg, s * .1, .5, -.2, Math.PI / 2); add(cap(.06, .34), leg, s * .1, .25, -.42); add(box(.09, .07, .24), '#222', s * .1, .035, -.47); add(cap(.045, .3), top, s * .24, .82, -.08, .7); }
-    else { add(cap(.078, .68), leg, s * .1, .44, 0); add(box(.1, .08, .26), '#222', s * .1, .04, -.04); add(cap(.048, .46), top, s * .25, 1.1, 0, 0, s * .07); add(new THREE.SphereGeometry(.05, 6, 5), skin, s * .275, .8, 0); }
+// pose：stand 站立、phone 滑手機、strap 拉吊環、sit 坐著；面向 -z
+export function person(pose = 'stand') {
+  if (pose === true) pose = 'sit'; if (!pose) pose = Math.random() < .35 ? 'phone' : 'stand';
+  const l = [], R = Math.random, sit = pose === 'sit', skin = pick(PAL.skin), top = pick(PAL.top), leg = pick(PAL.leg), hair = pick(PAL.hair), k = .92 + R() * .12, long = R() < .45, skirt = long && R() < .35, sleeve = R() < .4, b = sit ? -.37 : 0;
+  const add = (g, c, x, y, z, rx = 0, rz = 0) => { g = g.index ? g.toNonIndexed() : g; if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, y, z); g.scale(k, k, k); const n = g.attributes.position.count, col = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i++) q.toArray(col, i * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); l.push(g); };
+  const ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1, s = 10) => { const g = new THREE.SphereGeometry(r, s, s * .7 | 0); g.scale(sx, sy, sz); add(g, c, x, y, z); };
+  const bone = (r0, r1, c, a, d) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...d), v = B.clone().sub(A), g = new THREE.CylinderGeometry(r1, r0, v.length(), 9, 1).toNonIndexed(); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())); const m = A.add(B).multiplyScalar(.5); add(g, c, m.x, m.y, m.z); ball(r1 * .99, c, ...d, 1, 1, 1, 8); };
+  const legC = skirt ? skin : leg;
+  for (const s of [-1, 1]) { // 腿與鞋
+    if (sit) { bone(.082, .07, leg, [s * .09, .53, .02], [s * .1, .51, -.4]); bone(.066, .048, legC, [s * .1, .5, -.4], [s * .1, .1, -.43]); add(box(.085, .07, .23), pick(['#1c1c1e', '#e8e6e0', '#5a3b28']), s * .1, .035, -.48); }
+    else { bone(.08, .064, leg, [s * .085, .9, .01], [s * .09, .48, -.01]); bone(.062, .046, legC, [s * .09, .48, -.01], [s * .095, .08, .02]); add(box(.085, .07, .24), pick(['#1c1c1e', '#e8e6e0', '#5a3b28']), s * .095, .035, -.03); }
   }
-  const t = cap(.165, .32); t.scale(1.1, 1, .7); add(t, top, 0, 1.13 + b, 0);
-  add(new THREE.CylinderGeometry(.05, .055, .12, 8), skin, 0, 1.45 + b, 0);
-  const h = new THREE.SphereGeometry(.11, 12, 9); h.scale(.92, 1.18, 1); add(h, skin, 0, 1.6 + b, -.01);
-  const hr = new THREE.SphereGeometry(.122, 12, 7, 0, 7, 0, Math.random() < .5 ? 1.5 : 1.9); hr.scale(1, 1.15, 1.05); add(hr, hair, 0, 1.615 + b, .015, .35);
-  if (!sit && Math.random() < .5) add(box(.28, .4, .14), pick(PAL.top), 0, 1.13, .19);
-  if (Math.random() < .5) add(box(.075, .15, .012), '#0d1420', .1, 1.1 + b, -.3, -.6);
+  if (skirt && !sit) add(new THREE.CylinderGeometry(.14, .22, .42, 12), leg, 0, .74, 0);
+  { const g = new THREE.LatheGeometry([[.001, .84], [.15, .85], [.16, .95], [.148, 1.06], [.165, 1.2], [.185, 1.33], [.178, 1.4], [.13, 1.45], [.05, 1.48]].map(p => new THREE.Vector2(...p)), 16); g.scale(1, 1, .64); add(g, top, 0, b, 0); }
+  const arm = (s, el, ha) => { const sh = [s * .19, 1.38 + b, 0]; bone(.05, .042, top, sh, el); bone(.038, .03, sleeve ? skin : top, el, ha); ball(.036, skin, ...ha, .9, 1.2, .9, 8); };
+  const down = s => arm(s, [s * .235, 1.1, .01], [s * .225, .85, -.05]);
+  if (pose === 'phone' || (sit && R() < .6)) { arm(-1, [-.22, 1.12 + b, -.06], [-.06, 1.13 + b, -.27]); R() < .5 ? arm(1, [.22, 1.12 + b, -.06], [.06, 1.13 + b, -.27]) : sit ? arm(1, [.22, 1.12 + b, -.03], [.1, .97 + b, -.25]) : down(1); add(box(.074, .148, .01), '#10151c', 0, 1.18 + b, -.3, -.5); add(box(.066, .134, .002), '#9cc7ef', 0, 1.184 + b, -.292, -.5); }
+  else if (sit) for (const s of [-1, 1]) arm(s, [s * .225, 1.12 + b, -.02], [s * .08, .99 + b, -.26]);
+  else if (pose === 'strap') { const s = R() < .5 ? 1 : -1; arm(s, [s * .24, 1.55, -.12], [s * .14, 1.74, -.17]); down(-s); }
+  else for (const s of [-1, 1]) down(s);
+  // 頭部
+  const y = 1.625 + b; add(new THREE.CylinderGeometry(.045, .052, .12, 10), skin, 0, 1.49 + b, .005); ball(.1, skin, 0, y, -.005, .88, 1.2, 1, 16);
+  for (const s of [-1, 1]) { ball(.02, skin, s * .088, y - .01, .01, .5, 1, .8, 6); ball(.0095, '#1a1310', s * .034, y + .012, -.094, 1.2, .9, .5, 6); add(box(.032, .006, .006), hair, s * .034, y + .036, -.097); }
+  const mask = R() < .4; if (mask) { ball(.074, pick(['#e8eef2', '#9fc6de', '#23262b']), 0, y - .045, -.045, .92, .72, .86, 12); } else { ball(.014, skin, 0, y - .012, -.106, .8, 1.3, .9, 6); add(box(.036, .007, .006), '#a3564c', 0, y - .055, -.094); }
+  if (R() < .3) for (const s of [-1, 1]) { const t = new THREE.TorusGeometry(.021, .0026, 4, 14); add(t, '#1a1a1c', s * .034, y + .01, -.104); }
+  { const g = new THREE.SphereGeometry(.112, 16, 10, 0, 7, 0, 1.45); g.scale(.92, 1.13, 1.02); add(g, hair, 0, y + .012, .012, .34); if (long) { ball(.105, hair, 0, y - .05, .045, .95, 1.5, .62, 12); if (R() < .4) ball(.045, hair, 0, y + .06, .13); } else ball(.1, hair, 0, y - .005, .032, .93, .9, .85, 12); }
+  if (!sit && R() < .45) { const c = pick(['#23272e', '#54616e', '#7c3b36', '#2f4d46']); add(box(.27, .4, .13), c, 0, 1.18, .17); add(box(.2, .17, .05), c, 0, 1.08, .25); for (const s of [-1, 1]) add(box(.035, .34, .012), c, s * .11, 1.27, -.115); } else if (sit && R() < .4) add(box(.28, .2, .1), pick(['#23272e', '#8b6a48', '#c9c5bb']), 0, .67, -.2);
+  for (const g of l) for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) g.deleteAttribute(n);
   return mergeGeometries(l);
 }

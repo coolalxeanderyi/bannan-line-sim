@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { Batch, box, canvasTex, dispose, own, badge, chips, fit, roundRect, FONT, EN, person } from './kit.js';
-import { addDetails, moveEscalators, blinkWarn, leafStickers, moveStickers } from './details.js';
+import { addDetails, moveEscalators, moveLift, blinkWarn, leafStickers, moveStickers } from './details.js';
+import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, CARS, CAR_LEN, DOOR_Z, terminal, TRANSFERS } from './data.js';
 
 export const CY = 5.9;                    // 穿堂層地面高度
 export const PX = 4.98;                   // 月台邊緣
-export const STAIR = { z0: 14, z1: 23, x: 2.35 };
-export const GATE_Z = 36, END_Z = 50;
 export const DOORS_Z = []; for (let i = 0; i < CARS; i++) for (const z of DOOR_Z) DOORS_Z.push(z + (i - (CARS - 1) / 2) * CAR_LEN);
 const WX = 9.7, TR = 2.75, TCY = 2.05;
 
@@ -43,7 +42,7 @@ export class Station {
     g.rotation.y = Math.atan2(-t.x, -t.z);
     const mat = o => own(new THREE.MeshStandardMaterial(o));
     const theme = mat({ map: wallTex(L), roughness: .42, metalness: .05 }), ceil = mat({ map: ceilTex(L.ceil), roughness: L.ceil[0] === 'gloss' ? .22 : .7, metalness: L.ceil[0] === 'gloss' ? .5 : 0 });
-    const floor = mat({ map: floorTex(L.floor), roughness: .3 }), colM = mat({ color: L.col[1], roughness: L.col[0] === 'steel' ? .25 : .5, metalness: L.col[0] === 'steel' ? .7 : 0 });
+    const floor = mat({ map: floorTex(L.floor), roughness: .3, color: '#cfcfcf' }), colM = mat({ color: L.col[1], roughness: L.col[0] === 'steel' ? .25 : .5, metalness: L.col[0] === 'steel' ? .7 : 0 });
     const inner = L.col[0] === 'steel' ? colM : mat({ color: L.col[1] === '#ccc' ? '#d5d8d8' : L.col[1], roughness: .45 }), full = L.full;
     this.full = full;
     // ── 月台與軌道 ──
@@ -75,32 +74,27 @@ export class Station {
     }
     b.box(M.slab, PX * 2 + .2, .3, SH * 2, 0, -.35, 0);
     // ── 天花板與樓板 ──
-    const { z0, z1, x } = STAIR, ox = L.atrium ? 5.2 : x, inz = L.atrium ? 0 : z0;
-    const slab = (m, y, th, a, c, x0, x1) => { if (c > a) b.box(m, x1 - x0, th, c - a, (x0 + x1) / 2, y, (a + c) / 2); };
-    for (const [m, y, th] of [[ceil, 4.42, .06], [floor, CY - .1, .2]]) {
-      const w = m === ceil ? 4.55 : WX; // 月台天花板止於指標帶，軌道上方為深色
-      slab(m, y, th, -SH, -z1, -w, w); slab(m, y, th, z1, SH, -w, w); slab(m, y, th, -inz, inz, -w, w);
-      for (const q of [-1, 1]) for (const e of [-1, 1]) if (w > ox) slab(m, y, th, q > 0 ? inz : -z1, q > 0 ? z1 : -inz, e > 0 ? ox : -w, e > 0 ? w : -ox);
+    const Y = S.lay, cuts = [...Y.holes, { a: Y.lift - 1, b: Y.lift + 1, hw: 1 }].sort((u, v) => u.a - v.a);
+    for (const [m, y, th, w, E] of [[ceil, 4.42, .06, 4.55, SH], [floor, CY - .1, .2, WX, SH]]) { // 月台天花板止於指標帶，軌道上方為深色
+      let z = -E; const seg = (a, c) => { if (c > a + .01) b.box(m, w * 2, th, c - a, 0, y, (a + c) / 2); };
+      for (const h of cuts) { seg(z, h.a); if (w > h.hw) for (const e of [-1, 1]) b.box(m, w - h.hw, th, h.b - h.a, e * (w + h.hw) / 2, y, (h.a + h.b) / 2); z = h.b; } seg(z, E);
     }
     for (const d of [-1, 1]) {
       b.box(M.voidc, 5.2, .1, SH * 2, d * 7.25, 4.6, 0); b.box(M.voidc, .1, .9, SH * 2, d * 4.72, 4.1, 0);
       b.box(M.lamp, .1, .07, 142, d * 4.86, 3.58, 0); b.box(M.steel, .2, .05, 144, d * 4.8, 3.64, 0);
-      if (L.atrium) { b.box(M.white, .08, 1.5, z1 * 2, d * 5.18, 5.1, 0); for (const y of [.55, 1]) b.box(M.pole, .06, .06, z1 * 2, d * 5.18, CY + y, 0); b.box(M.psdGlass, .03, .9, z1 * 2, d * 5.18, CY + .5, 0); b.box(theme, .1, 3.1, 104, d * (WX - .1), CY + 1.5, 0); }
-      for (let z = -68; z <= 68; z += 4) { if (Math.abs(z) < z1 + 1 && (L.atrium || (Math.abs(z) > z0 - 1 && false))) continue; if (L.ceil[0] === 'linear') b.box(M.lamp, .14, .05, 2.6, d * 3.4, 4.37, z); else b.box(M.lamp, .62, .05, 1.25, d * 3.4, 4.38, z); }
-      for (let z = -48; z <= 48; z += 4) b.box(M.lamp, .3, .05, 2.4, d * 4.6, 8.92, z);
+      for (let z = -68; z <= 68; z += 4) { if (holeAt(Y, z, .8)?.open) continue; if (L.ceil[0] === 'linear') b.box(M.lamp, .14, .05, 2.6, d * 3.4, 4.37, z); else b.box(M.lamp, .62, .05, 1.25, d * 3.4, 4.38, z); }
+      for (let z = -70; z <= 70; z += 4) b.box(M.lamp, .3, .05, 2.4, d * 4.6, 8.92, z);
     }
     for (const q of [-1, 1]) b.box(inner, PX * 2 - .5, 3.4, .3, 0, FY + 1.6, q * 72.2);
-    // ── 樓梯口護欄 ──
-    const run = z1 - z0;
-    for (const q of [-1, 1]) {
-      const zc = q * (z0 + z1) / 2;
-      for (const e of [-1, 1]) { b.box(M.psdGlass, .04, 1, run, e * 2.42, CY + .5, zc); p.box(M.pole, .06, .06, run, e * 2.42, CY + 1.03, zc); for (let k = 0; k <= 5; k++) p.box(M.pole, .05, 1, .05, e * 2.42, CY + .5, zc + (k / 5 - .5) * run); }
-      if (!L.atrium) { b.box(M.psdGlass, 4.84, 1, .04, 0, CY + .5, q * (z0 - .05)); p.box(M.pole, 4.84, .06, .06, 0, CY + 1.03, q * (z0 - .05)); }
-      else for (const e of [-1, 1]) { b.box(M.psdGlass, 2.75, 1, .04, e * 3.8, CY + .5, q * z1); p.box(M.pole, 2.75, .06, .06, e * 3.8, CY + 1.03, q * z1); b.box(M.white, 2.8, .7, .08, e * 3.8, CY - .5, q * z1); }
+    // ── 穿堂層開口護欄：樓梯上端留出入口 ──
+    const rail = (w, d, x, z) => { b.box(M.psdGlass, w || .04, .95, d || .04, x, CY + .5, z); p.box(M.pole, w || .06, .06, d || .06, x, CY + 1.03, z); b.box(M.white, w || .08, h0, d || .08, x, CY - h0 / 2 + .02, z); };
+    let h0 = .3;
+    for (const h of Y.holes) {
+      h0 = h.open ? 1.5 : .3; const len = h.b - h.a, zc = (h.a + h.b) / 2;
+      for (const e of [-1, 1]) { rail(0, len, e * (h.hw + .07), zc); for (let k = 0; k <= len / 2; k++) p.box(M.pole, .05, 1, .05, e * (h.hw + .07), CY + .5, h.a + k * len / Math.floor(len / 2 + 1)); }
+      for (const [z, q] of [[h.a, -1], [h.b, 1]]) { const st = h.st.find(t => Math.abs(t.zh - z) < .1); if (!st) rail(h.hw * 2, 0, 0, z); else if (h.open) for (const e of [-1, 1]) rail(h.hw - st.hw, 0, e * (h.hw + st.hw) / 2, z); }
     }
-    // ── 穿堂層 ──
-    b.box(ceil, WX * 2, .06, 104, 0, 8.98, 0);
-    for (const d of [-1, 1]) { b.box(inner, .12, 3.2, 104, d * (WX - .05), CY + 1.5, 0); b.box(M.blue, .13, .3, 104, d * (WX - .052), CY + 2.5, 0); }
+    b.box(ceil, WX * 2, .06, END * 2, 0, 8.98, 0);
     // 端牆（含隧道口）
     for (const q of [-1, 1]) {
       const w = new THREE.Shape(); w.moveTo(-WX, -1.4); w.lineTo(WX, -1.4); w.lineTo(WX, 4.6); w.lineTo(-WX, 4.6);
@@ -108,7 +102,7 @@ export class Station {
       const G = new THREE.ShapeGeometry(w, 24); if (q > 0) G.rotateY(Math.PI); b.add(M.voidc, G, 0, 0, q * SH);
     }
     for (const d of [-1, 1]) { b.box(M.amber, .5, .5, .05, d * (TRACK_X + 2.4), 2.6, -d * 70.6); b.box(M.black, .1, .5, .08, d * (TRACK_X + 2.4), 2.6, -d * 70.6); }
-    addDetails(this, b, p, g, { inner, floor, ceil, colM });
+    addDetails(this, b, p, g, { inner, floor, ceil, colM, theme });
     b.build(g); const props = p.build(); props.traverse(m => m.castShadow = m.isMesh); g.add(props);
     this.signs(g);
     // ── 月台門扇：銀色下板、黑框玻璃、黃色警語 ──
@@ -148,17 +142,17 @@ export class Station {
     for (const d of [-1, 1]) { let k = d > 0 ? 0 : 2; for (let z = -54; z <= 54; z += 18) { put(new THREE.Mesh(plate.geometry, plate.material), d * (WX - .08), 2.75, z - 4, -d * Math.PI / 2); if (!L.full && L.pat !== 'mural') { const m = ads[k++ % 5]; put(new THREE.Mesh(m.geometry, m.material), d * (WX - .14), 2.65, z + 4.5, -d * Math.PI / 2); } } }
     // 月台懸吊指標：出口與轉乘
     const hangs = [-1, 1].map(Q => sign(3, .46, 220, (c, w, h) => { c.fillStyle = '#121517'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffcf1f'; c.font = `bold 46px ${EN}`; c.fillText('↑', 18, h / 2); c.font = `bold 40px ${FONT}`; c.fillText('出口', 66, 38); c.font = `bold 22px ${EN}`; c.fillText('Exit', 66, 76); let q = 160; for (const e of S.exits[Q > 0 ? 'lo' : 'hi']) if (e.no) { c.fillStyle = '#ffcf1f'; roundRect(c, q, 26, 44, 48, 6); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.no.length > 1 ? 22 : 32}px ${EN}`; c.fillText(e.no, q + 22, 52); c.textAlign = 'left'; q += 50; } q += 12; for (const k of S.transfers) { const t = TRANSFERS[k]; c.fillStyle = t.color; roundRect(c, q, 22, 54, 54, 8); c.fill(); c.fillStyle = 'OY'.includes(k) ? '#222' : '#fff'; c.textAlign = 'center'; c.font = `bold ${k.length > 1 ? 22 : 34}px ${EN}`; c.fillText(k, q + 27, 50); c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = `bold 23px ${FONT}`; if (S.transfers.length < 3) c.fillText(t.zh, q + 62, 50, 110); q += S.transfers.length < 3 ? 72 + Math.min(110, c.measureText(t.zh).width) : 62; } if (!S.transfers.length) { c.fillStyle = '#fff'; c.font = `bold 34px ${FONT}`; c.fillText(S.zh + '站', q, 38); c.font = `20px ${EN}`; c.fillText(S.en, q, 76); } }));
-    for (const d of [-1, 1]) for (const z of [-50, -29, 29, 50]) { const hang = hangs[z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
+    for (const d of [-1, 1]) for (const z of this.hangZ) { const hang = hangs[!S.exits.lo.length ? 0 : !S.exits.hi.length ? 1 : z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
     for (const d of [-1, 1]) {
       // 列車到站顯示器
       const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false })), geo = new THREE.PlaneGeometry(1.15, .65);
-      (this.pids ??= {})[d] = p; for (const z of [-40, 9, -9, 40]) for (const r of [0, Math.PI]) put(new THREE.Mesh(geo, mat), d * 3.85, FY + 2.62, z + (r ? -.02 : .02), r);
+      (this.pids ??= {})[d] = p; for (const z of [-60, -34, -9, 9, 34, 60]) for (const r of [0, Math.PI]) put(new THREE.Mesh(geo, mat), d * 3.85, FY + 2.62, z + (r ? -.02 : .02), r);
       this.setPids(d, null);
     }
     // 穿堂層指標與路線圖
     const c1 = sign(5, .6, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); badge(c, S.code, 70, h / 2, 96); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; fit(c, S.zh + '站', 140, 44, 300, 50); fit(c, S.en, 140, 92, 330, 26, 'normal', EN); c.font = `bold 40px ${FONT}`; c.fillText('板南線月台 ↓', 520, 44); c.font = `24px ${EN}`; c.fillText('Bannan Line Platforms', 520, 92); });
-    let f = true; for (const q of [-1, 1]) for (const z of [GATE_Z, 25]) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, q * (z + 1) + q * .025, q > 0 ? 0 : Math.PI); f = false; }
-    if (S.transfers.length) { const t = sign(5, .4, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('轉乘', 20, h / 2); chips(c, S.transfers, 110, h / 2, 34); }); put(t, 0, CY + 1.95, 26, 0); put(new THREE.Mesh(t.geometry, t.material), 0, CY + 1.95, -26, Math.PI); const u = new THREE.Mesh(t.geometry, t.material); u.scale.setScalar(.7); put(u, 0, FY + 2.6, 28, Math.PI); }
+    const Y = S.lay; let f = true; for (const G of Y.gates) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI); f = false; }
+    if (S.transfers.length) { const t = sign(5, .4, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('轉乘', 20, h / 2); chips(c, S.transfers, 110, h / 2, 34); }); Y.gates.forEach((G, k) => put(k ? new THREE.Mesh(t.geometry, t.material) : t, 0, CY + 1.95, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI)); for (const r of [0, Math.PI]) { const u = new THREE.Mesh(t.geometry, t.material); u.scale.setScalar(.6); put(u, 2.8, FY + 2.28, this.hangZ[0] + (r ? -.02 : .02), r); } }
   }
   setPids(d, sec, note) {
     const key = sec == null ? note || '-' : sec > 60 ? Math.ceil(sec / 60) + '分' : sec > 20 ? '1分' : '進站中'; if (this['p' + d] === key) return; this['p' + d] = key;
@@ -170,13 +164,14 @@ export class Station {
     Station.bodies ??= Array.from({ length: 8 }, () => { const p = person(false); p.shared = true; return p; });
     this.npc = [];
     for (const d of [-1, 1]) if (terminal(d).i !== this.i) for (let k = 0; k < 24; k++) { if (Math.random() < .35) continue; const m = new THREE.Mesh(Station.bodies[Math.random() * 8 | 0], this.M.skin), o = { m, d, door: DOORS_Z[k], hx: d * (PX - 1.25 - Math.random() * .8), hz: DOORS_Z[k] + (Math.random() < .5 ? -1 : 1) * (1.05 + Math.random() * .25), delay: 2 + Math.random() * 5, t: 0, gone: 0 }; m.castShadow = true; m.position.set(o.hx, FY, o.hz); m.rotation.y = -d * Math.PI / 2; g.add(m); this.npc.push(o); }
-    for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(Station.bodies[k], this.M.skin), o = { m, walk: true, z: this.S.look.atrium ? (k % 2 ? 29 : -29) : (Math.random() - .5) * 60, dz: Math.random() < .5 ? 1 : -1, x: (k % 2 ? 1 : -1) * (3.4 + Math.random() * 3) }; m.castShadow = true; m.position.set(o.x, CY, o.z); g.add(m); this.npc.push(o); }
+    const Y = this.S.lay, [pa, pb] = Y.paid, wide = Y.holes.some(h => h.open);
+    for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(Station.bodies[k], this.M.skin), o = { m, walk: true, lo: Math.max(pa + 3, -66), hi: Math.min(pb - 3, 66), dz: Math.random() < .5 ? 1 : -1, x: (k % 2 ? 1 : -1) * (wide ? 6.3 + Math.random() * 1.2 : 3.4 + Math.random() * 3.6) }; o.z = o.lo + Math.random() * (o.hi - o.lo); m.castShadow = true; m.position.set(o.x, CY, o.z); g.add(m); this.npc.push(o); }
   }
   update(dt, doors) {
-    moveEscalators(this, dt); blinkWarn(this, dt);
+    moveEscalators(this, dt); moveLift(this, dt); blinkWarn(this, dt);
     for (const o of this.npc) {
       const p = o.m.position;
-      if (o.walk) { o.z += o.dz * dt * 1.1; if (Math.abs(o.z) > 33) o.dz = -Math.sign(o.z); else if (this.S.look.atrium && Math.abs(o.z) < 25) o.dz = Math.sign(o.z); p.z = o.z; o.m.rotation.y = o.dz > 0 ? Math.PI : 0; p.y = CY + Math.abs(Math.sin(o.z * 4)) * .025; continue; }
+      if (o.walk) { o.z += o.dz * dt * 1.1; if (o.z > o.hi) o.dz = -1; else if (o.z < o.lo) o.dz = 1; p.z = o.z; o.m.rotation.y = o.dz > 0 ? Math.PI : 0; p.y = CY + Math.abs(Math.sin(o.z * 4)) * .025; continue; }
       const open = doors[o.d] || 0;
       if (o.gone > 0) { o.gone -= dt; if (o.gone <= 0 && !open) { o.m.visible = true; o.t = 0; p.set(o.hx, FY, o.hz); } else if (o.gone <= 0) o.gone = 5; continue; }
       if (open > .9) o.t += dt; else if (open === 0) o.t = 0;

@@ -4,8 +4,10 @@ import { STATIONS, CAR_LEN, CARS, DOOR_Z, FLOOR_Y as FY, TRACK_X, fare, terminal
 import { Line } from './path.js';
 import { TrainSim, runTime } from './sim.js';
 import { makeMaterials } from './kit.js';
-import { TrainModel, SEATS, hasCab, cabFront } from './train.js';
-import { World, CY, PX, STAIR, GATE_Z, END_Z, DOORS_Z } from './world.js';
+import { TrainModel } from './train.js';
+import { seatsOf, canStand } from './interior.js';
+import { World, CY, PX, DOORS_Z } from './world.js';
+import { RUN, END, laneAt } from './layout.js';
 import { Sfx, Announcer } from './audio.js';
 
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -28,15 +30,14 @@ const mmss = s => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(M
 
 // ── 列車管理 ───────────────────────────────────────
 function addTrain(dir, target) {
-  const sim = new TrainSim(line, dir, target, onTrain), model = new TrainModel(M, dir); scene.add(model.group); sim.model = model; G.trains.push(sim); model.setMap(target); return sim;
+  const sim = new TrainSim(line, dir, target, onTrain), model = new TrainModel(M, dir); scene.add(model.group); sim.model = model; G.trains.push(sim); return sim;
 }
 function removeTrain(t) { t.model.dispose(); G.trains = G.trains.filter(x => x !== t); if (G.my === t) G.my = null; }
-const text = (t, kind) => { const s = STATIONS[t.target]; t.model.setText(kind === 'next' ? `下一站 ${s.zh}　Next Station ${s.en}　　往 ${terminal(t.dir).zh}` : `${s.zh}站 到了　${s.en}　　請小心月台間隙　Please mind the gap`); };
 function onTrain(e, t) {
   const mine = t === G.my, here = !mine && !G.my && t.target === G.focus;
-  if (e === 'next') { t.lead = STATIONS[t.target].transfers.length ? 680 : 430; text(t, 'next'); t.model.setMap(t.target); if (mine) { if (ann.has('next', t.target, t.dir)) ann.say('next', t.target, t.dir); else if (t.dist > 1050 && Math.random() < .6) ann.say(Math.random() < .5 ? 'psa_1' : 'psa_2', t.target, t.dir); } }
+  if (e === 'next') { t.lead = STATIONS[t.target].transfers.length ? 680 : 430; if (mine) { if (ann.has('next', t.target, t.dir)) ann.say('next', t.target, t.dir); else if (t.dist > 1050 && Math.random() < .6) ann.say('psa_' + (1 + (G.psa = ((G.psa ?? Math.random() * 5 | 0) + 1) % 5)), t.target, t.dir); } }
   if (e === 'approach') {
-    text(t, 'arrive'); if (mine) { ann.say('arrive', t.target, t.dir); if (G.mode === 'ride' && t.target > 0 && t.target < STATIONS.length - 1 && !G.trains.some(x => x.dir !== t.dir)) { const o = addTrain(-t.dir, t.target); o.placeAtStation(); o.timer = 6; o.dwell = 30; text(o, 'arrive'); } }
+    if (mine) { ann.say('arrive', t.target, t.dir); if (G.mode === 'ride' && t.target > 0 && t.target < STATIONS.length - 1 && !G.trains.some(x => x.dir !== t.dir)) { const o = addTrain(-t.dir, t.target); o.placeAtStation(); o.timer = 6; o.dwell = 30; } }
     else if (here) { sfx.play('alert', .5); ann.say('platform', t.target, t.dir); }
   }
   const near = mine || here;
@@ -61,7 +62,7 @@ function drawScreen(t, lim) {
 
 // ── 駕駛模式 ───────────────────────────────────────
 function startDrive() {
-  const t = G.my = addTrain(opt.dir, opt.from); t.placeAtStation(); t.auto = false; cabScreen(t); G.score = 0; G.log = []; G.view = 0; G.left = 22; text(t, 'arrive'); look.yaw = 0; look.pitch = -.06; G.harsh = 0; G.served = true; G.clock = 0;
+  const t = G.my = addTrain(opt.dir, opt.from); t.placeAtStation(); t.auto = false; cabScreen(t); G.score = 0; G.log = []; G.view = 0; G.left = 22; look.yaw = 0; look.pitch = -.06; G.harsh = 0; G.served = true; G.clock = 0;
   toast('旅客上車中，時間到請按「關門」');
 }
 function driveLogic(dt) {
@@ -99,7 +100,10 @@ function finishDrive() {
 }
 
 // ── 搭乘模式 ───────────────────────────────────────
-function startRide() { G.focus = opt.from; G.where = 'station'; G.level = 'concourse'; G.p = new THREE.Vector3(3, CY, 46); G.inPaid = false; G.wait = { 1: 28, '-1': 50 }; look.yaw = 0; look.pitch = 0; toast('刷卡進站，往下到月台搭車'); }
+function startRide() {
+  G.focus = opt.from; G.where = 'station'; G.level = 'concourse'; G.inPaid = false; G.wait = { 1: 28, '-1': 50 }; const g = lay().gates[0];
+  G.p = new THREE.Vector3(2.6, CY, g.z + g.out * 7); look.yaw = g.out > 0 ? 0 : Math.PI; look.pitch = 0; toast('刷卡進站，往下到月台搭車');
+}
 function rideTrains(dt) {
   if (G.where === 'station') for (const d of [1, -1]) {
     if (terminal(d).i === G.focus && !G.trains.some(t => t.dir === d)) continue;
@@ -109,42 +113,73 @@ function rideTrains(dt) {
   }
   for (const t of [...G.trains]) if (t !== G.my && (t.state === 'run' && t.from != null && t.u - line.stopU(t.from, t.dir) > (G.my ? 260 : 420))) removeTrain(t);
 }
-const stLocal = i => world.station(i).group;
+const stLocal = i => world.station(i).group, lay = () => STATIONS[G.focus].lay;
 function trainAt(d) { return G.trains.find(t => t.dir === d && t.target === G.focus && t.state === 'dwell' && t.door > .8); }
 function movePlayer(dt) {
   let mx = (keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft')) + joy.x, mz = (keys.has('KeyS') || keys.has('ArrowDown')) - (keys.has('KeyW') || keys.has('ArrowUp')) + joy.y;
   const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  if (l > .1 && G.seat != null) { const s = SEATS[G.seat]; G.p.set(0, FY, s.z); G.seat = null; }
+  if (l > .1 && G.seat != null) { const s = seatsOf(G.car)[G.seat]; G.p.set(0, FY, s.z); G.seat = null; }
   const v = (keys.has('ShiftLeft') ? 4.4 : 2.3) * dt, c = Math.cos(look.yaw), s = Math.sin(look.yaw), dx = (mx * c + mz * s) * v, dz = (-mx * s + mz * c) * v, p = G.p;
   G.bob = l > .1 ? (G.bob || 0) + v * 4.4 : 0;
   if (G.where === 'station') {
-    const esc = G.level === 'ramp' && Math.abs(p.x) > 1.05 ? (p.x > 0 ? 1 : -1) * Math.sign(p.z) * .5 * dt : 0; // 電扶梯：右上左下
+    const esc = G.level === 'ramp' && G.lane.k ? G.lane.k * G.stair.q * .5 * dt : 0; // 電扶梯載著人走
+    if (G.level === 'ramp') p.x += clamp(G.lane.x - p.x, -1, 1) * (G.lane.k ? Math.min(1, dt * 6) : 0);
     const n = { x: p.x + dx, z: p.z + dz + esc };
     // 分軸處理，貼牆時可滑動
     for (const [x, z] of [[n.x, p.z], [null, n.z]]) { const X = x ?? p.x; if (stationMove(X, z)) { if (G.where !== 'station') return; p.x = X; p.z = z; } }
-    const { z0, z1 } = STAIR; p.y = G.level === 'platform' ? FY : G.level === 'concourse' ? CY : FY + (CY - FY) * clamp((Math.abs(p.z) - z0) / (z1 - z0), 0, 1);
+    p.y = G.level === 'platform' ? FY : G.level === 'concourse' ? CY : G.level === 'lift' ? lift().y : FY + (CY - FY) * clamp((p.z - G.stair.zf) * G.stair.q / RUN, 0, 1);
+    liftLogic(dt);
   } else if (G.seat == null) trainMove(dx, dz);
 }
+const lift = () => world.station(G.focus).lift;
+// 電梯：靠近自動叫車，進車廂後自動關門前往另一層（E 可立即出發）
+function liftLogic(dt) {
+  const f = lift(), p = G.p, d = Math.hypot(p.x, p.z - lay().lift);
+  if (G.level === 'lift') {
+    if (G.liftT > 0 && (G.liftT -= dt) <= 0) f.to = f.lv === 'platform' ? 'concourse' : 'platform';
+    f.open = true;
+  } else { f.open = d < 3 && G.level === f.lv; if (d < 3 && G.level !== 'ramp' && f.lv === f.to && f.lv !== G.level) f.to = G.level; }
+  if (f.ding) { f.ding = false; if (d < 14) { sfx.tone(988, 0, .5, .09); sfx.tone(784, .28, .7, .09); } if (G.level === 'lift') toast(f.lv === 'platform' ? '月台層' : '穿堂層'); }
+}
+let nag = 0; const once = t => { if (performance.now() - nag > 2500) { nag = performance.now(); toast(t); } };
 function stationMove(x, z) {
-  const p = G.p, az = Math.abs(z), oz = Math.abs(p.z), { z0, z1, x: sx } = STAIR;
-  if (G.level === 'ramp') { if (Math.abs(x) > sx - .3) return false; if (az < z0) G.level = 'platform'; else if (az > z1) G.level = 'concourse'; return true; }
-  if (Math.abs(x) < 1.3 && az < 1.3) return false;
+  const p = G.p, Y = lay(), pl = G.level === 'platform';
+  if (G.level === 'ramp') {
+    const { stair: q, lane: l } = G, u = (z - q.zf) * q.q; if (Math.abs(x - l.x) > Math.max(.06, l.w / 2 - .22) && Math.abs(x - l.x) > Math.abs(p.x - l.x)) return false;
+    if (u < 0) G.level = 'platform'; else if (u > RUN) G.level = 'concourse'; return true;
+  }
+  const dz = z - Y.lift, oz = p.z - Y.lift;
+  if (G.level === 'lift') {
+    const f = lift(), out = f.door > .75 && f.lv === f.to && Math.abs(x) < .5; if (Math.abs(x) > .68 || (!out && Math.abs(dz) > .7)) return false;
+    if (Math.abs(dz) > 1.15) G.level = f.lv; return true;
+  }
+  if (Math.abs(x) < 1.25 && Math.abs(dz) < 1.25) { // 電梯口
+    const f = lift(); if (f.lv === G.level && f.lv === f.to && f.door > .75 && Math.abs(x) < .5 && Math.abs(dz) < Math.abs(oz) + 1e-6) { if (Math.abs(dz) < .85) { G.level = 'lift'; G.liftT = 2.2; toast('電梯即將關門，按 E 立即出發'); } return true; }
+    if (Math.abs(x) >= 1.25 || Math.abs(dz) <= Math.abs(oz)) { if (!(Math.abs(p.x) < 1.25 && Math.abs(oz) < 1.25)) return false; }
+  }
   for (const [lv, a, b, c, e] of world.stations.get(G.focus)?.blocks || []) if (lv === G.level && x > a - .2 && x < b + .2 && z > c - .2 && z < e + .2 && !(p.x > a - .2 && p.x < b + .2 && p.z > c - .2 && p.z < e + .2)) return false;
-  const inStair = Math.abs(x) < sx + .25 && az > z0 && az < z1;
-  if (G.level === 'platform') {
-    if (inStair) { if (oz <= z0 + .01 && Math.abs(x) < sx - .3) { G.level = 'ramp'; return true; } return false; }
-    if (az > 71.4) return false;
+  // 樓梯與電扶梯：從哪一端進入、對準哪一道
+  for (const q of Y.stairs) {
+    const u = (z - q.zf) * q.q, o = (p.z - q.zf) * q.q, entry = pl ? o <= .01 && u > 0 && u < 1 : o >= RUN - .01 && u < RUN && u > RUN - 1;
+    if (entry && Math.abs(x) < q.hw) {
+      const l = laneAt(q, x); if (Math.abs(x - l.x) > l.w / 2 + .08) return false;
+      if (l.k && l.k !== (pl ? 1 : -1)) { once(`這台電扶梯往${l.k > 0 ? '上' : '下'}，請走另一側`); return false; }
+      G.level = 'ramp'; G.stair = q; G.lane = l; return true;
+    }
+    if (pl && u > 0 && u < RUN + .25 && Math.abs(x) < q.hw + .25) return false;
+  }
+  if (pl) {
+    if (Math.abs(z) > 71.4) return false;
     if (Math.abs(x) > PX - .4) { const d = Math.sign(x), door = DOORS_Z.find(q => Math.abs(q - z) < .6), t = door != null && trainAt(d); if (!t) return false; if (Math.abs(x) > PX + .15) board(t, x, z); return true; }
     return true;
   }
-  if (STATIONS[G.focus].look.atrium && az < z1 && Math.abs(x) < 5.5 && !(Math.abs(x) < sx - .3 && oz >= z1 - .01)) return false;
-  if (inStair) { if (oz >= z1 - .01 && Math.abs(x) < sx - .3) { G.level = 'ramp'; return true; } return false; }
-  if (Math.abs(x) > 9.3 || az > END_Z - .2) return false;
-  if (Math.abs(az - GATE_Z) < .95) { // 閘門
+  for (const h of Y.holes) if (z > h.a - .2 && z < h.b + .2 && Math.abs(x) < h.hw + .3) { const st = h.st.some(q => Math.abs(x) < q.hw - .1 && (z - q.zh) * q.q > -.02); if (!st) return false; }
+  if (Math.abs(x) > 9.3 || Math.abs(z) > END - .35) return false;
+  for (const g of Y.gates) if (Math.abs(z - g.z) < .95) { // 閘門
     if (x > 5.4 || x < -8.1) return false;
     if (Math.abs(((x + 8.4) % 2) - 1) > .72) return false;
-    const crossing = (oz - GATE_Z) * (az - GATE_Z) <= 0 && oz !== az;
-    if (crossing) { if (!G.inPaid && az < oz) { G.inPaid = true; G.entry = G.focus; G.t0 = performance.now(); sfx.gate(); toast(`悠遊卡 進站　${STATIONS[G.focus].zh}`, 'good'); } else if (G.inPaid && az > oz) { G.inPaid = false; sfx.gate(true); G.exit = true; } }
+    const was = (p.z - g.z) * g.out, now = (z - g.z) * g.out;
+    if (was * now <= 0 && was !== now) { if (!G.inPaid && now < was) { G.inPaid = true; G.entry = G.focus; G.t0 = performance.now(); sfx.gate(); toast(`悠遊卡 進站　${STATIONS[G.focus].zh}`, 'good'); } else if (G.inPaid && now > was) { G.inPaid = false; sfx.gate(true); G.exit = true; } }
   }
   return true;
 }
@@ -152,7 +187,7 @@ function board(t, x, z) {
   const w = stLocal(G.focus).localToWorld(new THREE.Vector3(x, FY, z)), dirWorld = new THREE.Vector3(-Math.sin(look.yaw), 0, -Math.cos(look.yaw)).transformDirection(stLocal(G.focus).matrixWorld);
   let b = 0, best = 1e9; t.model.cars.forEach((c, i) => { const l = c.worldToLocal(w.clone()); if (Math.abs(l.z) < best) { best = Math.abs(l.z); b = i; } });
   const l = t.model.cars[b].worldToLocal(w.clone()); G.where = 'train'; G.my = t; G.car = b; G.p.set(-1.3, FY, l.z);
-  const q = dirWorld.transformDirection(t.model.cars[b].matrixWorld.clone().invert()); look.yaw = Math.atan2(-q.x, -q.z); t.model.setMap(t.target);
+  const q = dirWorld.transformDirection(t.model.cars[b].matrixWorld.clone().invert()); look.yaw = Math.atan2(-q.x, -q.z);
 }
 function alight() {
   const t = G.my, w = t.model.cars[G.car].localToWorld(G.p.clone()), g = stLocal(t.target); G.focus = t.target;
@@ -161,20 +196,19 @@ function alight() {
 }
 function trainMove(dx, dz) {
   const p = G.p, t = G.my, H = CAR_LEN / 2;
-  let x = p.x + dx, z = p.z + dz; const door = DOOR_Z.some(q => Math.abs(q - z) < .62), i = G.car;
-  const lo = hasCab(i) && cabFront(i) ? -H + 2.7 : i === 3 ? -H : -H - .2, hi = hasCab(i) && !cabFront(i) ? H - 2.7 : H + .2;
-  z = clamp(z, lo, hi); const nearDoor = DOOR_Z.some(q => Math.abs(q - z) < .78);
-  if (Math.abs(z) > H - .75) x = clamp(x, -.35, .35);
-  if (door && x < -1.35) { if (t.state === 'dwell' && t.door > .8) { p.x = -1.55; p.z = z; return alight(); } }
-  x = clamp(x, -1.35, 1.35);
-  if (!nearDoor && Math.abs(x) > .48) { if (Math.abs(p.x) > .48) z = p.z; else x = clamp(x, -.48, .48); }
-  if (z < -H && i > 0) { G.car--; z += CAR_LEN; } else if (z > H && i < CARS - 1) { G.car++; z -= CAR_LEN; }
-  p.x = x; p.z = z;
+  const i = G.car, tryTo = (x, z) => {
+    z = clamp(z, i === 0 ? -H + 2.7 : -H - .2, i === CARS - 1 ? H - 2.7 : H + .2);
+    if (x < -1.35 && DOOR_Z.some(q => Math.abs(q - z) < .62) && t.state === 'dwell' && t.door > .8) { p.x = -1.55; p.z = z; alight(); return true; }
+    x = clamp(x, -1.35, 1.35); if (!canStand(i, x, z) && canStand(i, p.x, p.z)) return false; p.x = x; p.z = z; return false;
+  };
+  if (tryTo(p.x + dx, p.z) || tryTo(p.x, p.z + dz)) return;
+  if (p.z < -H && i > 0) { G.car--; p.z += CAR_LEN; } else if (p.z > H && i < CARS - 1) { G.car++; p.z -= CAR_LEN; }
 }
 function sit() {
-  if (G?.where !== 'train') return; if (G.seat != null) { G.p.set(0, FY, SEATS[G.seat].z); G.seat = null; return; }
-  const tk = G.my.model.taken[G.car]; let b = -1, m = 1.7; SEATS.forEach((s, i) => { const d = Math.hypot(s.x - G.p.x, s.z - G.p.z); if (!tk.has(i) && d < m) { m = d; b = i; } });
-  if (b < 0) return toast('附近沒有空位'); G.seat = b; look.yaw = SEATS[b].ry; look.pitch = 0; if (SEATS[b].pri) toast('這是博愛座，請優先讓給有需要的旅客');
+  if (G?.where === 'station') { if (G.level === 'lift' && lift().lv === lift().to) G.liftT = .01; return; }
+  if (G?.where !== 'train') return; if (G.seat != null) { G.p.set(0, FY, seatsOf(G.car)[G.seat].z); G.seat = null; return; }
+  const tk = G.my.model.taken[G.car]; let b = -1, m = 1.7; seatsOf(G.car).forEach((s, i) => { const d = Math.hypot(s.x - G.p.x, s.z - G.p.z); if (!tk.has(i) && d < m) { m = d; b = i; } });
+  if (b < 0) return toast('附近沒有空位'); G.seat = b; look.yaw = seatsOf(G.car)[b].ry; look.pitch = 0; if (seatsOf(G.car)[b].pri) toast('這是博愛座，請優先讓給有需要的旅客');
 }
 function finishRide() { const a = STATIONS[G.entry], b = STATIONS[G.focus], km = Math.abs(line.stationS[G.entry] - line.stationS[G.focus]) / 1000; showEnd('出站', `<div class="big">NT$ ${fare(km)}</div><p>${a.zh} → ${b.zh}</p><p>里程 ${km.toFixed(1)} 公里　經過 ${Math.abs(b.i - a.i)} 站　用時 ${mmss((performance.now() - G.t0) / 1000)}</p>`); }
 
@@ -209,8 +243,8 @@ function hud() {
     $('lever').style.setProperty('--n', (4 - (t.eb ? -8 : t.notch)) / 12); setText('btnDoor', t.doorCmd ? '關門' : '開門'); $('btnDoor').classList.toggle('hot', (t.doorCmd && G.left < 0) || (!dw && t.v === 0 && Math.abs(t.dist) < 1.5)); $('btnRev').classList.toggle('hot', t.rev);
   } else {
     const i = t ? t.target : G.focus; setText('stName', STATIONS[i].zh); setText('stEn', STATIONS[i].en); setText('stCode', STATIONS[i].code); setText('stLabel', t ? (t.state === 'dwell' ? '停靠中' : '下一站') : '目前車站');
-    let hint = ''; if (t) hint = t.state === 'dwell' ? (t.last ? '終點站，請下車' : '車門開啟時可從左側下車') : `往 ${terminal(t.dir).zh}　${Math.round(t.v * 3.6)} km/h　${G.seat != null ? '' : '按 E 找空位坐下'}`; else if (!G.inPaid) hint = '通過閘門進站'; else if (G.level === 'concourse') hint = '走樓梯往月台，或通過閘門出站'; else hint = `${(s => (s.plat || [1, 2])[G.p.x > 0 ? 0 : 1])(STATIONS[G.focus])} 月台　${terminal(G.p.x > 0 ? 1 : -1).i === G.focus ? '終點月台' : '往 ' + terminal(G.p.x > 0 ? 1 : -1).zh}`;
-    setText('dist', hint); $('btnSit').hidden = $('btnFast').hidden = !t; $('btnFast').classList.toggle('hot', !!G.fast); setText('btnSit', G.seat != null ? '站起' : '坐下');
+    let hint = ''; if (t) hint = t.state === 'dwell' ? (t.last ? '終點站，請下車' : '車門開啟時可從左側下車') : `往 ${terminal(t.dir).zh}　${Math.round(t.v * 3.6)} km/h　${G.seat != null ? '' : '按 E 找空位坐下'}`; else if (!G.inPaid) hint = '通過閘門進站'; else if (G.level === 'lift') hint = '電梯'; else if (G.level === 'ramp') hint = G.lane.k ? '電扶梯，可站著不動或往前走' : '樓梯'; else if (G.level === 'concourse') hint = '搭電扶梯、電梯或走樓梯往月台，或通過閘門出站'; else hint = `${(s => (s.plat || [1, 2])[G.p.x > 0 ? 0 : 1])(STATIONS[G.focus])} 月台　${terminal(G.p.x > 0 ? 1 : -1).i === G.focus ? '終點月台' : '往 ' + terminal(G.p.x > 0 ? 1 : -1).zh}`;
+    setText('dist', hint); $('btnSit').hidden = !t && G.level !== 'lift'; $('btnFast').hidden = !t; $('btnFast').classList.toggle('hot', !!G.fast); setText('btnSit', !t ? '關門出發' : G.seat != null ? '站起' : '坐下');
   }
 }
 
@@ -222,14 +256,14 @@ function placeCamera() {
     if (G.view === 2) { V.set(-1.5, 2.5, -CAR_LEN / 2 - 7.5); parent = t.model.cars[0]; yaw += Math.PI + .2; }
     else if (G.view === 1) { parent = t.model.cars[1]; V.set(0, FY + 1.62, 6); }
     else { parent = t.model.cars[0]; V.set(.5, FY + 1.46, -CAR_LEN / 2 + 1.4); }
-  } else if (G.where === 'train') { parent = t.model.cars[G.car]; if (G.seat != null) { const s = SEATS[G.seat]; V.set(s.x - Math.sin(s.ry) * .08, FY + 1.18, s.z - Math.cos(s.ry) * .08); } else V.set(G.p.x, FY + 1.6, G.p.z); }
+  } else if (G.where === 'train') { parent = t.model.cars[G.car]; if (G.seat != null) { const s = seatsOf(G.car)[G.seat]; V.set(s.x - Math.sin(s.ry) * .08, FY + 1.18, s.z - Math.cos(s.ry) * .08); } else V.set(G.p.x, FY + 1.6, G.p.z); }
   else { parent = stLocal(G.focus); V.set(G.p.x, G.p.y + 1.62 + Math.sin(G.bob || 0) * .022, G.p.z); }
   camera.position.copy(V).applyMatrix4(parent.matrixWorld); E.set(pitch, yaw, 0); camera.quaternion.copy(parent.getWorldQuaternion(Q)).multiply(new THREE.Quaternion().setFromEuler(E));
   if (t && t.v > 3) camera.position.y += Math.sin(performance.now() * .021) * .0012 * Math.min(1, t.v / 15);
 }
 // 陰影光源跟著鏡頭，位置壓在天花板下緣
 const SD = new THREE.Vector3(.13, 1, .1).normalize();
-function aimSun() { const st = G?.where === 'station' ? stLocal(G.focus) : null, y = G ? (st ? (G.level === 'concourse' ? CY + 2.9 : G.level === 'ramp' ? G.p.y + 2.5 : 4.3) + st.position.y : camera.position.y + 1.6) : 4.3; sun.target.position.copy(camera.position); sun.target.position.y = y - 3.3; sun.position.copy(sun.target.position).addScaledVector(SD, 3.3 / SD.y); }
+function aimSun() { const st = G?.where === 'station' ? stLocal(G.focus) : null, y = G ? (st ? (G.level === 'concourse' ? CY + 2.9 : G.level === 'platform' ? 4.3 : G.p.y + 2.5) + st.position.y : camera.position.y + 1.6) : 4.3; sun.target.position.copy(camera.position); sun.target.position.y = y - 3.3; sun.position.copy(sun.target.position).addScaledVector(SD, 3.3 / SD.y); }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
@@ -265,16 +299,25 @@ const act = {
   sit, fast: () => { if (G?.my && G.mode === 'ride') { G.fast = !G.fast; } }, horn: () => { sfx.tone(370, 0, .7, .12, 'sawtooth'); sfx.tone(466, 0, .7, .1, 'sawtooth'); }, pause: () => setPause(!paused),
 };
 addEventListener('keydown', e => {
-  if (e.target.matches?.('input,select')) return; if (!G || G.over) return; keys.add(e.code); if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') return act.pause(); if (paused) return;
+  if (e.target.matches?.('input,select')) return; if (!G || G.over) return; if (e.code === 'Tab') { e.preventDefault(); if (locked()) { free = true; document.exitPointerLock(); } else grab(); return; } keys.add(e.code); if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') return act.pause(); if (paused) return;
   if (G.mode === 'drive') { const m = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyN: 'neutral', KeyD: 'door', Space: 'eb', KeyC: 'view', KeyR: 'rev', KeyH: 'horn', KeyB: 'pa' }[e.code]; if (m && !(e.repeat && !/up|down/.test(m))) act[m](); }
   else if (!e.repeat) { const m = { KeyE: 'sit', KeyF: 'fast' }[e.code]; if (m) act[m](); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => document.hidden && setPause(true));
 document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => { if (G && !G.over && (!paused || b.dataset.act === 'pause')) act[b.dataset.act](); b.blur(); }));
-let drag = null; $('view').addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('view').setPointerCapture(e.pointerId); });
-$('view').addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId || !G) return; const k = .0042; look.yaw += (e.clientX - drag.x) * k; look.pitch = clamp(look.pitch + (e.clientY - drag.y) * k, -1.3, 1.3); if (G.mode === 'drive' && G.view === 0) look.yaw = clamp(look.yaw, -2.2, 2.2); drag.x = e.clientX; drag.y = e.clientY; });
-for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, () => drag = null);
+// 滑鼠直接控制視角（鎖定游標）；觸控與無法鎖定時以拖曳轉頭
+const view = $('view'), touch = matchMedia('(pointer:coarse)').matches; let drag = null, free = false, lockT = 0;
+const turn = (dx, dy, k) => { if (!G || paused || G.over) return; look.yaw += dx * k; look.pitch = clamp(look.pitch + dy * k, -1.35, 1.35); if (G.mode === 'drive' && G.view === 0) look.yaw = clamp(look.yaw, -2.2, 2.2); };
+const locked = () => document.pointerLockElement === view;
+function grab() { if (touch || !view.requestPointerLock || locked() || !G || paused || G.over) return; clearTimeout(lockT); free = false; const retry = () => { if (!locked()) lockT = setTimeout(() => { if (G && !paused && !G.over && !free) view.requestPointerLock()?.catch?.(() => {}); }, 1300); }; try { view.requestPointerLock()?.catch?.(retry); } catch { retry(); } }
+document.addEventListener('pointerlockchange', () => { document.body.classList.toggle('locked', locked()); if (!locked() && !free && G && !G.over && !paused) setPause(true); });
+document.addEventListener('mousemove', e => { if (locked()) turn(-clamp(e.movementX, -150, 150), -clamp(e.movementY, -150, 150), .0022); });
+view.addEventListener('pointerdown', e => { if (locked()) return; if (e.pointerType === 'mouse') grab(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId); } catch { /* 游標剛被鎖定 */ } });
+view.addEventListener('pointermove', e => { if (locked() || !drag || drag.id !== e.pointerId) return; turn(e.clientX - drag.x, e.clientY - drag.y, .0042); drag.x = e.clientX; drag.y = e.clientY; });
+for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, () => drag = null);
+let wheel = 0; addEventListener('wheel', e => { if (G?.mode !== 'drive' || paused || G.over) return; wheel += e.deltaY; if (Math.abs(wheel) > 60) { setNotch(G.my.notch - Math.sign(wheel)); wheel = 0; } }, { passive: true });
+
 { const j = $('joy'), k = j.firstElementChild; let id = null; const mv = e => { const r = j.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy = { x, y }; k.style.transform = `translate(${x * 36}px,${y * 36}px)`; }; j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); mv(e); }); j.addEventListener('pointermove', e => e.pointerId === id && mv(e)); for (const n of ['pointerup', 'pointercancel']) j.addEventListener(n, () => { id = null; joy = { x: 0, y: 0 }; k.style.transform = ''; }); }
 { const L = $('lever'); let on = false; const mv = e => { const r = L.getBoundingClientRect(), n = 4 - Math.round(clamp((e.clientY - r.top) / r.height, 0, 1) * 12); if (n < -7) act.eb(); else setNotch(n); }; L.addEventListener('pointerdown', e => { on = true; L.setPointerCapture(e.pointerId); mv(e); }); L.addEventListener('pointermove', e => on && mv(e)); for (const n of ['pointerup', 'pointercancel']) L.addEventListener(n, () => on = false); }
 
@@ -283,7 +326,7 @@ const sel = $('from'); STATIONS.forEach(s => sel.add(new Option(`${s.code} ${s.z
 const syncDir = () => { opt.from = +sel.value; for (const r of document.querySelectorAll('[name=dir]')) { r.disabled = terminal(+r.value).i === opt.from; if (r.disabled && r.checked) document.querySelector(`[name=dir][value="${-r.value}"]`).checked = true; } opt.dir = +document.querySelector('[name=dir]:checked').value; };
 sel.onchange = syncDir; document.querySelectorAll('[name=dir]').forEach(r => r.onchange = syncDir); syncDir();
 const syncMode = () => { opt.mode = document.querySelector('[name=mode]:checked').value; $('dirRow').hidden = opt.mode === 'ride'; $('help').dataset.m = opt.mode; }; document.querySelectorAll('[name=mode]').forEach(r => r.onchange = syncMode); syncMode();
-$('go').onclick = () => start(); $('again').onclick = () => start(); $('home').onclick = $('quit').onclick = toMenu; $('resume').onclick = () => setPause(false);
+$('go').onclick = $('again').onclick = () => { start(); grab(); }; $('home').onclick = $('quit').onclick = toMenu; $('resume').onclick = () => { setPause(false); grab(); };
 $('vol').oninput = e => { sfx.volume(+e.target.value); ann.vol = +e.target.value; }; $('quality').onchange = resize;
 window.speechSynthesis?.getVoices(); ann.load(); resize(); requestAnimationFrame(frame); $('loading').hidden = true;
-window.__sim = { get G() { return G; }, start, act, line, look, world, ann, tick, renderer, setNotch };
+window.__sim = { get G() { return G; }, start, act, line, look, world, lay, STATIONS, ann, tick, renderer, setNotch };

@@ -49,6 +49,9 @@ export function script(kind, i, dir) {
   else if (kind === 'closing') l.push(['zh-TW', '車門即將關閉。'], ['en-US', 'Doors closing.']);
   else if (kind === 'psa_1') l.push(['zh-TW', '您好，請發揮愛心，將座位優先禮讓給需要的旅客，謝謝。'], ['en-US', 'Please give your seat to those in need.']);
   else if (kind === 'psa_2') l.push(['zh-TW', '您好，在車站及列車上請勿吸菸、飲食、嚼食口香糖或檳榔，謝謝。'], ['en-US', 'Please do not smoke, eat, drink, chew gum or betel nut in the Taipei Metro system. Thank you.']);
+  else if (kind === 'psa_3') l.push(['zh-TW', '您好，使用隨身電子產品請戴耳機，與人交談請降低音量。'], ['en-US', 'Please speak softly and wear headphones when using personal electronics.']);
+  else if (kind === 'psa_4') l.push(['zh-TW', '「親子友善區」請優先禮讓座位給親子、孕婦及推嬰兒車旅客。'], ['en-US', 'Please yield seats in Family Areas to families, expectant mothers, and passengers with strollers.']);
+  else if (kind === 'psa_5') l.push(['zh-TW', '您好，請勿坐在車廂地板上、佔用無障礙空間，或倚靠車門或立柱。'], ['en-US', 'Please do not sit on the floor or occupy accessible areas. Do not lean against the doors or poles.']);
   return l;
 }
 export class Announcer {
