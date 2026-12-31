@@ -13,6 +13,10 @@ for (const [k, id] of Object.entries({ closing: 'close', psa_2: 'no_food', psa_3
 F.psa_1 = M.files.psa_1;
 const pool = async (list, n, f) => { list = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (list.length) await f(list.shift()); })); };
 await pool(Object.entries(jobs), 12, async ([k, u]) => { if (fs.existsSync(out + k + '.mp3')) return; for (const s of [].concat(u)) { const r = await fetch(B + encodeURI(s) + '.mp3'); if (!r.ok) continue; fs.writeFileSync(out + k + '.mp3', Buffer.from(await r.arrayBuffer())); return; } throw Error('找不到錄音 ' + u); });
+// 前後段落差超過 6 dB 的錄音：先分段拉平（只動音量，不改內容）。已處理過的記在 manifest 的 levelled
+M.levelled ??= []; for (const f of ['hippo/bl12.mp3', 'hippo/family.mp3', 'hippo/bl01.mp3', 'hippo/y11.mp3', 'hippo/r28.mp3', M.files.psa_1]) if (!M.levelled.includes(f)) {
+  const t = 'audio/' + f + '.tmp.mp3'; await new Promise((ok, no) => execFile('ffmpeg', ['-v', 'error', '-y', '-i', 'audio/' + f, '-af', 'speechnorm=e=6:c=2:p=0.7:r=0.0005:f=0.001,alimiter=limit=0.9', '-b:a', '128k', t], e => e ? no(e) : ok())); fs.renameSync(t, 'audio/' + f); M.levelled.push(f);
+}
 const gain = {}; await pool(new Set(Object.values(F)), 4, f => new Promise(ok => execFile('ffmpeg', ['-hide_banner', '-nostats', '-i', 'audio/' + f, '-af', 'ebur128', '-f', 'null', '-'], (e, so, se) => { const I = +[...se.matchAll(/ I:\s+(-?[\d.]+) LUFS/g)].at(-1)[1]; gain[f] = Math.round((-16 - I) * 10) / 10; ok(); })));
 M.files = Object.fromEntries(Object.entries(F).sort()); M.gain = Object.fromEntries(Object.entries(gain).sort()); fs.writeFileSync('audio/manifest.json', JSON.stringify(M, null, 1) + '\n');
 console.log(codes.size, '站', Object.keys(jobs).length, '個檔案，增益', Math.min(...Object.values(gain)), '~', Math.max(...Object.values(gain)), 'dB');

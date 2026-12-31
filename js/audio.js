@@ -36,10 +36,14 @@ export class Sfx {
 
 // ── 廣播 ────────────────────────────────────────────────
 // 每則廣播有一個代號，例如 next_BL12。audio/manifest.json 只播放錄音：沒有對應音檔的廣播不出聲也不顯示字幕，不使用語音合成。
-const other = s => s.transfers.map(k => TRANSFERS[k]);
+// 錄音裡提到、但不屬於本遊戲轉乘資料的路線
+const EXTRA = { G13: ['A'], R27: ['V'] }, other = s => [...s.transfers, ...(EXTRA[s.code] || []).filter(k => !s.transfers.includes(k))].map(k => TRANSFERS[k]);
+// 分岔站的專用錄音，字幕照錄音內容
+const SPECIAL = (c, dir) => ({ 'G03/G': '七張，往小碧潭站的旅客，請在本站換車。', 'G03/G2': '終點站，七張。本列車到站後，不再提供載客服務。轉乘松山新店線，請在本站換車。', 'R22/R': '北投，往新北投的旅客，請在本站換車。', 'R22/R2': '終點站，北投。轉乘淡水信義線，請在本站換車。', 'R25/R': '關渡，下車時請注意間隙。', 'O12/O/1': '大橋頭，往蘆洲方向的旅客，請在本站換車。', 'O12/O2/1': '大橋頭，往迴龍方向的旅客，請在本站換車。' })[`${c}/${LID}` + (c === 'O12' ? '/' + dir : '')];
 export function script(kind, i, dir, side = -1) {
   const s = STATIONS[i], T = terminal(dir), o = other(s), last = T.i === i, l = [];
   if (kind === 'next') l.push(['zh-TW', `下一站，${s.zh}。`], ['en-US', `Next station, ${s.en}.`]);
+  else if (kind === 'arrive' && SPECIAL(s.code, dir)) l.push(['zh-TW', SPECIAL(s.code, dir)], ['en-US', `${s.en}.`], ['zh-TW', side < 0 ? '左側開門。' : '右側開門。']);
   else if (kind === 'arrive') { // 句型依實際錄音：站名與轉乘，國語後接英語，最後報開門側
     l.push(['zh-TW', `${last ? '終點站，' : ''}${s.zh}${o.length ? `，轉乘${o.map(x => x.zh).join('、')}，請在本站換車` : ''}。`]);
     l.push(['en-US', `${s.en}${last ? ', Terminal Station' : ''}.${o.length ? ` Transfer station for the ${o.map(x => x.en).join(', ').replace(/, ([^,]*)$/, ', and $1')}.` : ''}`], ['zh-TW', side < 0 ? '左側開門。' : '右側開門。']);
