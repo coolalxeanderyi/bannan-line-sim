@@ -291,7 +291,7 @@ export function start(o = {}) {
   $('menu').hidden = true; $('hud').hidden = false; document.body.dataset.mode = opt.mode; paused = false; $('pause').hidden = true;
 }
 function toMenu() { reset(); $('menu').hidden = false; $('pause').hidden = true; paused = false; delete document.body.dataset.mode; }
-function setPause(p) { if (!G || G.over) return; paused = p; $('pause').hidden = !p; if (p) { sfx.ctx?.suspend(); ann.loop(0, 0); if (ann.el && !ann.el.paused && !ann.el.ended) { ann.held = ann.el; ann.el.pause(); } document.exitPointerLock?.(); } else { sfx.ctx?.resume(); ann.held?.play(); ann.held = null; } }
+function setPause(p) { if (!G || G.over) return; paused = p; $('pause').hidden = !p; if (p) { sfx.ctx?.suspend(); ann.loop(0, 0); if (ann.el && !ann.el.paused && !ann.el.ended) { ann.held = ann.el; ann.el.pause(); } if (ann.mel && !ann.mel.paused) { ann.melHeld = ann.mel; ann.mel.pause(); } document.exitPointerLock?.(); } else { sfx.ctx?.resume(); ann.held?.play(); ann.held = null; ann.melHeld?.play(); ann.melHeld = null; } }
 
 const gauge = $('gauge').getContext('2d');
 function drawGauge(v, lim, atp) {
@@ -366,7 +366,7 @@ function tick(dt) {
   const my = G.my; for (const x of G.trains) x.model.update(x, line, dt, x === my || !my);
   const s = my ? my.dir * (my.u - TRAIN_LEN / 2) : line.stationS[G.focus]; world.update(s, my ? my.dir : 1, false);
   const doors = {}; for (const d of [1, -1]) for (const [i, st] of world.stations) { const x = G.trains.find(q => q.dir === d && q.target === i && (q.state === 'dwell' || q.door > 0) && Math.abs(q.dist) < 2); st.setDoor(d, x ? x.door : 0); if (x) (doors[i] ??= {})[d] = x.door; }
-  for (const [i, st] of world.stations) { st.alert = {}; for (const t of [G.train, G.my, ...(G.trains || [])]) if (t && t.target === i && (t.state === 'run' && t.stopU - t.u < 230 || t.state === 'dwell' && t.door > 0 && t.door < 1 && t.doorCmd === 0)) st.alert[t.dir] = true; }
+  for (const [i, st] of world.stations) { st.alert = {}; for (const t of [G.train, G.my, ...(G.trains || [])]) if (t && t.target === i && (t.state === 'run' && t.stopU - t.u < 230 || t.state === 'dwell' && t.door > 0 && t.door < 1 && t.doorCmd === 0)) { st.alert[t.dir] = true; if (t.state === 'run' && t.mel !== i && !G.my && G.where === 'station' && i === G.focus) { t.mel = i; ann.melody(i); } } }
   for (const [i, st] of world.stations) st.update(dt, doors[i] || {});
   const L = my || G.trains.find(x => x.state === 'run') || G.trains[0]; if (L) { const c = L.model.cars[0]; head.intensity = 260; head.position.set(0, 2.2, -CAR_LEN / 2 - .6).applyMatrix4(c.matrixWorld); head.target.position.set(0, .6, -CAR_LEN / 2 - 40).applyMatrix4(c.matrixWorld); } else head.intensity = 0;
   if (my) sfx.run(my.v, my.a, G.view === 2 ? .8 : 1); else { const q = G.trains.filter(x => Math.abs(x.dist) < 320 || x.state === 'run').sort((a, b) => b.v - a.v)[0]; sfx.run(q?.v || 0, q?.a || 0, q ? (G.level === 'platform' ? .8 : .25) * Math.max(0, 1 - Math.abs(q.u - TRAIN_LEN / 2 - q.dir * line.stationS[G.focus]) / 420) : 0); }

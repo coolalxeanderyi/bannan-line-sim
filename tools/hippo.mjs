@@ -18,5 +18,6 @@ M.levelled ??= []; for (const f of ['hippo/bl12.mp3', 'hippo/family.mp3', 'hippo
   const t = 'audio/' + f + '.tmp.mp3'; await new Promise((ok, no) => execFile('ffmpeg', ['-v', 'error', '-y', '-i', 'audio/' + f, '-af', 'speechnorm=e=6:c=2:p=0.7:r=0.0005:f=0.001,alimiter=limit=0.9', '-b:a', '128k', t], e => e ? no(e) : ok())); fs.renameSync(t, 'audio/' + f); M.levelled.push(f);
 }
 const gain = {}; await pool(new Set(Object.values(F)), 4, f => new Promise(ok => execFile('ffmpeg', ['-hide_banner', '-nostats', '-i', 'audio/' + f, '-af', 'ebur128', '-f', 'null', '-'], (e, so, se) => { const I = +[...se.matchAll(/ I:\s+(-?[\d.]+) LUFS/g)].at(-1)[1]; gain[f] = Math.round((-16 - I) * 10) / 10; ok(); })));
+for (const [k, f] of Object.entries(M.files)) if (k.startsWith('melody_')) { F[k] = f; gain[f] = M.gain[f]; } // 進站音樂由 tools/melody.mjs 寫入
 M.files = Object.fromEntries(Object.entries(F).sort()); M.gain = Object.fromEntries(Object.entries(gain).sort()); fs.writeFileSync('audio/manifest.json', JSON.stringify(M, null, 1) + '\n');
 console.log(codes.size, '站', Object.keys(jobs).length, '個檔案，增益', Math.min(...Object.values(gain)), '~', Math.max(...Object.values(gain)), 'dB');

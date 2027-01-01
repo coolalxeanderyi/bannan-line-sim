@@ -76,7 +76,7 @@ export class Announcer {
     if (this.queue.length > 1) this.queue.shift();
     this.queue.push({ kind, lines: script(kind, i, dir, side), file }); if (!this.busy) this.next();
   }
-  stop() { this.queue = []; this.token = {}; this.el?.pause(); this.busy = false; this.current = null; this.onCaption(''); }
+  stop() { this.queue = []; this.mel?.pause(); this.token = {}; this.el?.pause(); this.busy = false; this.current = null; this.onCaption(''); }
   async next() {
     const q = this.queue.shift(); if (!q) { this.busy = false; this.current = null; this.onCaption(''); return; }
     this.busy = true; this.current = q.kind; const tk = this.token = {};
@@ -91,6 +91,11 @@ export class Announcer {
     const n = c.createGain(); n.gain.value = g * k; c.createMediaElementSource(a).connect(n).connect(this.bus); return a.amp = { set: k => n.gain.setTargetAtTime(g * k, c.currentTime, .08) };
   }
   volume(v) { this.vol = v; if (this.bus) this.bus.gain.value = v; else this.el?.amp?.set(1); }
+  // 月台列車進站音樂：melody_<站碼> 優先，否則 melody_<路線>。高架、平面站與端點站不播（2015 年啟用時的規則），除非指定站碼
+  melody(i) {
+    const s = STATIONS[i], f = this.files['melody_' + s.code] || (s.plan?.env === 'T' && i > 0 && i < STATIONS.length - 1 && this.files['melody_' + LID]); if (!f || (this.mel && !this.mel.paused)) return;
+    this.mel = new Audio('audio/' + f); this.wire(this.mel, f, .7); this.mel.play().catch(() => {});
+  }
   // 電扶梯旁的安全提醒：走近才聽得到，播完一輪停 25 秒；i 為車站、k 為 0–1，其他廣播播放時靜音
   loop(i, k) {
     const f = k > .01 && (this.files['esc_' + STATIONS[i].code] || this.files['esc_' + LID] || this.files.esc); if (!f) { if (this.lp && !this.lp.paused) this.lp.pause(); return; }

@@ -43,6 +43,7 @@ node tools/looks.mjs <資料夾> <起> <迄>   # 逐站截圖
 | `next_BL12` | 離站後「下一站」（有音檔才播） |
 | `arrive_BL12` | 即將到站 |
 | `esc`、`esc_BL15` | 電扶梯旁的安全提醒，可指定車站；走近才聽得到，每輪間隔 25 秒，播其他廣播時靜音 |
+| `melody_BL`、`melody_BL12` | 月台列車進站音樂，依路線或指定車站；高架、平面站與端點站只在指定站碼時播放。以 `tools/melody.mjs` 從錄音剪出 |
 | `spread` | 到月台後的候車宣導 |
 | `closing` | 「車門即將關閉」，駕駛按 B 播放 |
 | `psa_1` 至 `psa_10` | 長區間的宣導廣播 |
@@ -53,7 +54,7 @@ node tools/looks.mjs <資料夾> <起> <迄>   # 逐站截圖
 - `audio/hippo/`：九條行車路線 136 個站碼的到站廣播、開門側、關門、電扶梯提醒與部分宣導廣播，由 [@ShippoHsuVlog](https://www.youtube.com/@ShippoHsuVlog) 錄製，取自[台北捷運廣播選播](https://hippoinwindow20.github.io/trtc/)，已依該站要求告知站長。以 `tools/hippo.mjs` 匯入。再利用前請自行向站長告知。
 - `audio/` 其餘檔案（開關門聲、讓座宣導等）：取自 Petrix Huang 的[台北捷運廣播模擬程式](https://petrix.me/trtc)（[YouTube](https://www.youtube.com/PetrixHuangChannel)），以[創用 CC 姓名標示－非商業性－相同方式分享 3.0 台灣](https://creativecommons.org/licenses/by-nc-sa/3.0/tw/)釋出，已轉為 MP3。
 
-原始音檔版權為臺北捷運公司所有。月台列車進站沒有取得錄音，因此只有月台門閃燈、到站顯示器與文字提示。電扶梯提醒以現有實錄代用：文湖線用忠孝復興站、環狀線用板橋站、其餘用台北101/世貿站的錄音，少數站有同站錄音。
+原始音檔版權為臺北捷運公司所有。月台列車進站音樂尚未取得音檔，因此目前只有月台門閃燈、到站顯示器與文字提示。電扶梯提醒以現有實錄代用：文湖線用忠孝復興站、環狀線用板橋站、其餘用台北101/世貿站的錄音，少數站有同站錄音。
 
 到站廣播的內容以語音辨識核對過站名與轉乘資訊，沒有逐一人工聽過。
 
