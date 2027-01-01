@@ -30,6 +30,8 @@ export class Batch {
     this.m.get(mat).push(geo.index ? geo.toNonIndexed() : geo); return this;
   }
   box(mat, w, h, d, x, y, z, rx, ry, rz) { return this.add(mat, box(w, h, d), x, y, z, rx, ry, rz); }
+  // 只有頂面的地面標線：很長的薄盒側面正對鏡頭時深度會算不準而透出牆面
+  line(mat, w, d, x, y, z) { return this.add(mat, new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), x, y, z); }
   cyl(mat, r, h, x, y, z, rx, ry, rz, seg = 10) { return this.add(mat, new THREE.CylinderGeometry(r, r, h, seg), x, y, z, rx, ry, rz); }
   build(group = new THREE.Group()) {
     for (const [mat, l] of this.m) {
@@ -79,7 +81,7 @@ export function makeMaterials() {
   };
   // 貼在牆面、地面上的薄件往鏡頭方向偏移幾個深度單位，遠看也不會與底面交錯閃爍；數字大的在上層
   const LAYER = { step: 1, voidc: -1, concrete: -1, slab: -1, white: 1, concourse: 1, dark: 2, bandc: 2, tactile: 2, steel: 3, escal: 3, orange: 3, frame: 4, blue: 4, cap: 5, yellow: 5, line: 5 };
-  for (const [k, n] of Object.entries(LAYER)) Object.assign(M[k], { polygonOffset: true, polygonOffsetFactor: n > 0 ? -.3 * n : .3, polygonOffsetUnits: -4 * n });
+  for (const [k, n] of Object.entries(LAYER)) Object.assign(M[k], { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 * n });
   // 隧道環片，每 10 公尺一盞燈
   const seg = canvasTex(1024, 512, (g, w, h) => {
     g.fillStyle = '#6d6b68'; g.fillRect(0, 0, w, h); noise(g, w, h, 26000, .14);

@@ -20,7 +20,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESF
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#050608'); scene.fog = new THREE.Fog('#050608', 70, 420);
 scene.environment = HOST.env ??= new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
 const sky = new THREE.HemisphereLight('#ffffff', '#9a968e', 1.1); scene.add(sky); const sun = new THREE.DirectionalLight('#fff', .5); sun.position.set(.3, 1, .4); scene.add(sun, sun.target); sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: -1.4, far: 9 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; sun.shadow.radius = 2.5;
-const camera = new THREE.PerspectiveCamera(68, 1, .09, 900);
+const camera = new THREE.PerspectiveCamera(68, 1, .06, 900);
 const head = new THREE.SpotLight('#fff3d8', 260, 170, .5, .6, 1.35); scene.add(head, head.target);
 const KW = CAR_HW / 1.6, M = makeMaterials(), world = new World(scene, M, line);
 
@@ -52,7 +52,7 @@ function onTrain(e, t) {
 
 // 駕駛台螢幕：時速表與行車資訊
 const cs = document.createElement('canvas'); cs.width = 1024; cs.height = 220; const csT = new THREE.CanvasTexture(cs); csT.colorSpace = THREE.SRGBColorSpace;
-const csM = new THREE.Mesh(new THREE.PlaneGeometry(1.66, .3), new THREE.MeshBasicMaterial({ map: csT, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }));
+const csM = new THREE.Mesh(new THREE.PlaneGeometry(1.66, .3), new THREE.MeshBasicMaterial({ map: csT, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }));
 const lever = new THREE.Group(); { const a = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .17, 10), M.pole), b = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .15, 14), M.black); a.position.y = .085; b.position.y = .18; b.rotation.z = Math.PI / 2; lever.add(a, b); }
 function cabScreen(t) { const z = -(CAR_LEN - .5) / 2 - .02; csM.position.set(.5 * KW, FY + .945, z + .39); csM.rotation.x = -.55; lever.position.set(1.12 * KW, FY + .79, z + (DRIVERLESS ? .5 : .62)); t.model.cars[0].add(csM, lever); }
 function drawScreen(t, lim) {
@@ -204,7 +204,7 @@ function stationMove(x, z) {
       if (l.k && l.k !== (pl ? 1 : -1)) { once(`這台電扶梯往${l.k > 0 ? '上' : '下'}，請走另一側`); return false; }
       G.level = 'ramp'; G.stair = q; G.lane = l; return true;
     }
-    if (pl && u > 0 && u < RUN + .25 && Math.abs(x) < q.hw + .25) return false;
+    if (pl && u > 0 && u < RUN + .45 && Math.abs(x) < q.hw + .25) return false;
   }
   if (pl) {
     if (Math.abs(z) > 71.4) return false;

@@ -15,6 +15,7 @@ node tools/lift.mjs        # 逐部電梯：沒按不動、叫車、選樓層、
 node tools/transfer.mjs     # 逐站走轉乘通道或對面月台，確認換到正確的線與車站
 node tools/twin.mjs         # 跨線行程：LINE=O 測雙支線列車，LINE=BL 測板南線轉淡水信義線出站
 node tools/audit.mjs <起> <迄> <資料夾>   # 建模檢查：破洞、重疊閃爍、懸空與互卡
+node tools/clip.mjs [站代號…]   # 貼牆檢查：鏡頭不會切進牆或設備
 node tools/looks.mjs <資料夾> <起> <迄>   # 逐站截圖
 ```
 

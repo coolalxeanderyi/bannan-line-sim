@@ -93,8 +93,8 @@ export class TrainModel {
       P.crowds.forEach(c => c.sit.shared = c.stand.shared = true);
     }
     this.front = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#050a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fb0ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, terminal(dir).zh, w / 2, h / 2 + 2, w - 20, 50); });
-    this.frontMat = own(new THREE.MeshBasicMaterial({ map: this.front, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }));
-    this.lcd = new Lcd(); this.lcdMat = {}; for (const s of [-1, 1]) this.lcdMat[s] = own(new THREE.MeshBasicMaterial({ map: this.lcd.t[s], toneMapped: false, color: '#dcdcdc', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }));
+    this.frontMat = own(new THREE.MeshBasicMaterial({ map: this.front, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }));
+    this.lcd = new Lcd(); this.lcdMat = {}; for (const s of [-1, 1]) this.lcdMat[s] = own(new THREE.MeshBasicMaterial({ map: this.lcd.t[s], toneMapped: false, color: '#dcdcdc', polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }));
     this.stand = []; this.clock = Math.random() * 9;
     this.doors = [];
     for (let i = 0; i < CARS; i++) {

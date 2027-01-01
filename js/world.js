@@ -11,7 +11,7 @@ export { PX, DOORS_Z };
 export const CY = 5.9;                    // 穿堂層地面高度
 const WX = 9.7, TR = 2.75, TCY = 2.05;
 
-export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }))); }
+export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8', polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }))); }
 
 // 全高月台門上方的淺色門楣：黑字站名，路線色塊內為行進方向
 export function creamBand(c, w, h, S, T, last, left) {
@@ -38,7 +38,7 @@ export class Station {
     b.box(floor, PX * 2 - 1.9, .2, 144, 0, FY - .1, 0);
     for (const d of [-1, 1]) {
       b.box(M.concourse, .42, .2, 144, d * (PX - .21), FY - .1, 0); b.box(M.tactile, .38, .2, 144, d * (PX - .61), FY - .098, 0); b.box(floor, .16, .2, 144, d * (PX - .88), FY - .1, 0);
-      b.box(M.orange, .05, .006, 141, d * (PX - .87), FY + .002, 0); b.box(M.concrete, .15, FY, 144, d * (PX - .1), FY / 2 - .1, 0);
+      b.line(M.orange, .05, 141, d * (PX - .87), FY + .005, 0); b.box(M.concrete, .15, FY, 144, d * (PX - .1), FY / 2 - .1, 0);
       b.box(theme, .12, 2.7, SH * 2, d * WX, 2.35, 0); b.box(M.voidc, .14, 1.4, SH * 2, d * WX, .3, 0); b.box(M.voidc, .16, 1.2, SH * 2, d * WX, 4.3, 0);
       b.box(M.slab, 4.7, .3, SH * 2, d * 7.35, -.35, 0);
       for (const q of [-1, 1]) b.box(M.rail, .07, .16, SH * 2, d * TRACK_X + q * .7525, -.08, 0);
@@ -135,7 +135,7 @@ export class Station {
     for (const d of [-1, 1]) for (const z of this.hangZ) { const hang = hangs[!S.exits.lo.length ? 0 : !S.exits.hi.length ? 1 : z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
     for (const d of [-1, 1]) {
       // 列車到站顯示器
-      const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 })), geo = new THREE.PlaneGeometry(1.15, .65);
+      const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 })), geo = new THREE.PlaneGeometry(1.15, .65);
       (this.pids ??= {})[d] = p; for (const z of [-60, -34, -9, 9, 34, 60]) for (const r of [0, Math.PI]) put(new THREE.Mesh(geo, mat), d * 3.85, FY + 2.62, z + (r ? -.02 : .02), r);
       this.setPids(d, null);
     }

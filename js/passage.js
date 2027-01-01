@@ -58,10 +58,10 @@ const hash = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
 // 建模；put(標示名稱, x, y, z, ry) 放共用海報
 export function buildPass(M, g, b, p, q, code, to, put) {
   const me = info(LID === 'O2' ? 'O' : LID, code), it = info(to.lid, to.code), y = q.y, mat = o => own(new THREE.MeshStandardMaterial(o)), X = q.ax === 'x';
-  const wall = bright(mat({ map: wallTex({ wall: '#dcdad2', pat: 'panel' }, 2.75), roughness: .45 }), .16), floor = mat({ map: floorTex(['#c9c5ba']), roughness: .35, color: '#cfcfcf' }), ceil = mat({ color: '#e4e5e2', roughness: .8 }), stripe = { a: mat({ color: me.color, roughness: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -12 }), b: mat({ color: it.color, roughness: .45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -12 }) };
+  const wall = bright(mat({ map: wallTex({ wall: '#dcdad2', pat: 'panel' }, 2.75), roughness: .45 }), .16), floor = mat({ map: floorTex(['#c9c5ba']), roughness: .35, color: '#cfcfcf' }), ceil = mat({ color: '#e4e5e2', roughness: .8 }), stripe = { a: mat({ color: me.color, roughness: .45, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -12 }), b: mat({ color: it.color, roughness: .45, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -12 }) };
   const at = (mt, du, h, dv, u, yy, v, B2 = b) => { const [x, z] = toXZ(q, u, v); B2.box(mt, X ? du : dv, h, X ? dv : du, x, y + yy, z); }, face = (nu, nv) => Math.atan2(q.nx * nu + q.vx * nv, q.nz * nu + q.vz * nv);
   const slabs = [[0, L, -W / 2, W / 2], [L - W, L, W / 2, V - W], [L - W, D, V - W, V]]; // 不重疊的三段
-  for (const [u0, u1, v0, v1] of slabs) { const u = (u0 + u1) / 2, v = (v0 + v1) / 2; at(floor, u1 - u0, .22, v1 - v0, u, -.11, v); at(ceil, u1 - u0, .08, v1 - v0, u, H + .04, v); at(M.voidc, u1 - u0 + .28, .14, v1 - v0 + .28, u, H + .16, v); at(M.voidc, u1 - u0 + .28, .12, v1 - v0 + .28, u, -.29, v); }
+  for (const [u0, u1, v0, v1] of slabs) { const u = (u0 + u1) / 2, v = (v0 + v1) / 2; at(floor, u1 - u0, .22, v1 - v0, u, -.113, v); at(ceil, u1 - u0, .08, v1 - v0, u, H + .04, v); at(M.voidc, u1 - u0 + .28, .14, v1 - v0 + .28, u, H + .16, v); at(M.voidc, u1 - u0 + .28, .12, v1 - v0 + .28, u, -.29, v); }
   // 牆：內側面在走道邊界上；踢腳與路線色帶前半段為本站、後半段為另一站
   const seg = (along, u0, u1, v0, v1, su, sv) => { const len = along === 'u' ? u1 - u0 : v1 - v0, u = (u0 + u1) / 2, v = (v0 + v1) / 2, T = (mt, t, h, off, yy) => along === 'u' ? at(mt, len, h, t, u, yy, v + sv * off) : at(mt, t, h, len, u + su * off, yy, v); T(wall, .14, H + .1, .07, (H + .1) / 2); T(M.dark, .02, .15, -.008, .075); T(v < MID ? stripe.a : stripe.b, .02, .22, -.008, 2.35); };
   const half = (u, v0, v1, su) => { for (const [a, c] of [[v0, Math.min(v1, MID)], [Math.max(v0, MID), v1]]) if (c - a > .01) seg('v', u, u, a, c, su, 0); };
@@ -71,7 +71,7 @@ export function buildPass(M, g, b, p, q, code, to, put) {
   at(M.tactile, cu - .15, .008, .3, (cu - .15) / 2, .004, 0); at(M.tactile, .3, .008, 2 * MID + .3, cu, .004, MID); at(M.tactile, D - cu - .15, .008, .3, (D + cu + .15) / 2, .004, 2 * MID);
   for (const e of [-1, 1]) at(M.steel, .24, H, .1, .02, H / 2, e * W / 2); at(M.steel, .24, .12, W + .1, .02, H + .02, 0);
   // 指標：中點兩面各指向前方的路線，入口上方指向通道
-  const board = (tex, w, h, u, yy, v, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: tex, color: '#e8e8e8', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }))), [x, z] = toXZ(q, u, v); m.position.set(x, y + yy, z); m.rotation.y = ry; g.add(m); };
+  const board = (tex, w, h, u, yy, v, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: tex, color: '#e8e8e8', polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }))), [x, z] = toXZ(q, u, v); m.position.set(x, y + yy, z); m.rotation.y = ry; g.add(m); };
   at(M.frame, 3.24, .4, .05, cu, 2.42, MID); board(signTex(me, it, '↑'), 3.2, .36, cu, 2.42, MID - .035, face(0, -1)); board(signTex(it, me, '↑'), 3.2, .36, cu, 2.42, MID + .035, face(0, 1)); for (const e of [-1.2, 1.2]) at(M.dark, .03, .16, .03, cu + e, H - .06, MID);
   at(M.frame, .05, .44, 3.66, -.09, H - .32, 0); board(signTex(me, it, '↑'), 3.6, .4, -.125, H - .32, 0, face(-1, 0));
   // 海報：與另一站的那一份對稱

@@ -12,7 +12,7 @@ const cache = new Map();
 export function decal(key, w, h, px, draw, o = {}) {
   if (!cache.has(key)) {
     const map = canvasTex(Math.round(w * px), Math.round(h * px), draw), geo = new THREE.PlaneGeometry(w, h); geo.shared = true;
-    const mat = o.glow ? new THREE.MeshBasicMaterial({ map, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }) : new THREE.MeshStandardMaterial({ map, roughness: .5, transparent: !!o.alpha, depthWrite: !o.alpha, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 });
+    const mat = o.glow ? new THREE.MeshBasicMaterial({ map, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 }) : new THREE.MeshStandardMaterial({ map, roughness: .5, transparent: !!o.alpha, depthWrite: !o.alpha, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 });
     cache.set(key, { geo, mat });
   }
   return cache.get(key);
@@ -104,7 +104,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     // 側牆與背面
     const tri = new THREE.Shape(); tri.moveTo(at(0), FY); tri.lineTo(at(run), FY); tri.lineTo(at(run), CY - .15);
     for (const e of [-1, 1]) { const m = new THREE.ShapeGeometry(tri); m.rotateY(-Math.PI / 2); const m2 = m.clone(); m2.index.array.reverse(); m2.computeVertexNormals(); b.add(inner, m, e * hw - .005, 0, 0); b.add(inner, m2, e * hw + .005, 0, 0); b.box(M.dark, .04, .14, run, e * (hw + .01), FY + .07, zc); b.box(M.steel, .05, .1, len, e * (hw + .01), yc - .12, zc, -q * ang); }
-    const zb = at(run); b.box(inner, hw * 2, rise - .15, .1, 0, yc, zb); b.box(M.dark, hw * 2 + .02, .14, .13, 0, FY + .07, zb);
+    const zb = at(run); b.box(inner, hw * 2 + .014, rise - .15, .1, 0, yc, zb); b.box(M.dark, hw * 2 + .03, .14, .13, 0, FY + .07, zb);
     const zf2 = zb + q * .08, ry = q > 0 ? 0 : Math.PI;
     if (hw > 2) { for (const x of [-1.35, .15]) p.box(M.steel, 1.36, 1.66, .07, x * q, FY + 1.5, zb + q * .06); maps.push([-1.35 * q, FY + 1.5, zb + q * .1, ry]); routes.push([.15 * q, FY + 1.5, zb + q * .1, ry]); put('hydrant', q * 1.75, FY + 1, zf2 + q * .01, ry); b.box(M.ext, .8, 1.15, .05, q * 1.75, FY + 1, zb + q * .055); }
     else { p.box(M.steel, 1.36, 1.66, .07, 0, FY + 1.5, zb + q * .06); (si % 2 ? routes : maps).push([0, FY + 1.5, zb + q * .1, ry]); }
