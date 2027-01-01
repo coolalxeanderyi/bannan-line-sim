@@ -5,10 +5,10 @@
 import { PLAT as PL, EDGE, PX, TRACK_X, OPEN_X, CARS, CAR_LEN } from './data.js';
 
 export const LANES = { // k：1 上行、-1 下行、0 樓梯
-  B: [{ x: -1.62, w: 1, k: -1 }, { x: 0, w: 2, k: 0 }, { x: 1.62, w: 1, k: 1 }], C: [{ x: -.7, w: 2.1, k: 0 }, { x: 1.12, w: 1, k: 1 }],
+  B: [{ x: -1.62, w: 1, k: -1 }, { x: 0, w: 2, k: 0 }, { x: 1.62, w: 1, k: 1 }], C: [{ x: -1.27, w: 1, k: -1 }, { x: 0, w: 1.3, k: 0 }, { x: 1.27, w: 1, k: 1 }],
   E: [{ x: -.62, w: 1, k: -1 }, { x: .62, w: 1, k: 1 }], S: [{ x: 0, w: 2.5, k: 0 }], D: [{ x: -.62, w: 1.2, k: 0 }, { x: .66, w: 1, k: 1 }],
 };
-export const LHW = { B: 2.35, C: 1.85, E: 1.32, S: 1.42, D: 1.4 };
+export const LHW = { B: 2.35, C: 2, E: 1.32, S: 1.42, D: 1.4 };
 const SLOPE = 1.875;
 const Z = f => (.5 - f) * 2 * (PL - 3);
 
@@ -119,7 +119,7 @@ export function plan(S) {
     } else { hallEnds(hall, 0, 0, C === 'Y12' ? 0 : 1); eqs(hall); }
     P.gy = C[0] === 'Y' ? (C === 'Y12' ? -4.4 : -8) : null;
   } else { // ── 側式月台 ──
-    const under = ty === 'SU', single = S.code === 'G03A', tx = under ? 4 : OPEN_X, e0 = tx + EDGE, W = 6.4, e1 = e0 + W, lx = e1 - 2.35, sides = single ? [-1] : [1, -1], pl = R.pl[0];
+    const under = ty === 'SU', single = S.code === 'G03A', tx = under ? 4 : OPEN_X, e0 = tx + EDGE, W = 6.4, e1 = e0 + W, lx = e1 - 2.45, sides = single ? [-1] : [1, -1], pl = R.pl[0];
     const sd = R.sd || [], pick = (d, up) => sd.filter(q => q[1] === d && (up ? q[5] === pl && q[4] < pl : q[4] === pl && q[5] > pl)), rects = d => d > 0 ? [e0, e1] : [-e1, -e0], lim = PL - 8;
     track(1, tx, 0, 1); track(-1, -tx, 0, -1); if (single) { track(1, -tx, 0, -1); track(-1, -tx, 0, -1); }
     const lfAt = (d, f) => (R.sl || []).find(v => v[0] === d && v[1] > .06 && v[1] < .94)?.[1] ?? f, zs = f => Z(clamp(f, .16, .84));
@@ -135,7 +135,7 @@ export function plan(S) {
       if (!single) {
         const y = 6.1, fz = clamp(zs(sd.find(q => q[2] > .06 && q[2] < .94)?.[2] ?? .5), -lim + 14, lim - 14); zb = q0 * Math.min(Math.abs(fz), PL * .3);
         const B = floor(y, 'bridge', '天橋層', [[-e1, e1, zb - 1.9, zb + 1.9]], 3, 'glass');
-        for (const d of sides) { const L = [link('C', d * lx, p, B, zb - 2 - 4.7, 1), lift(d * lx, [p, B], zb + 3.6)]; place(L); P.F[B].R.push(d > 0 ? [e1 - 4.4, e1, zb - 4, zb + 6.6] : [-e1, -e1 + 4.4, zb - 4, zb + 6.6]); }
+        for (const d of sides) { const L = [link('C', d * lx, p, B, zb - 2 - 4.7, 1), lift(d * lx, [p, B], zb + 3.6)]; place(L); P.F[B].R.push(d > 0 ? [e1 - 4.7, e1, zb - 4, zb + 6.6] : [-e1, -e1 + 4.7, zb - 4, zb + 6.6]); }
       }
       const ex = names.map(e => e[0]), v = gd ? 0 : -1;
       hs.forEach((d, i) => { const r = P.F[p].R[sides.length + i]; gate(p, PL + 5, r[0], r[1], 1); const mine = hs.length === 1 ? ex : ex.filter((_, k) => k < Math.ceil(ex.length / 2) === (d === (R.lh || -1))); exits(p, [r[0], r[1], PL + 7, st], mine, v, P.lb[d === (R.lh || -1) ? 0 : 1], 1); });
@@ -151,6 +151,9 @@ export function plan(S) {
       eqs(h); P.gy = under ? null : -8;
     }
   }
+  // 同一組樓層只有單向電扶梯時，相鄰兩座一上一下
+  const grp = {}; for (const k of P.K) (grp[[k.lo, k.hi]] ??= []).push(k);
+  for (const l of Object.values(grp)) l.filter(k => k.t === 'D').sort((a, b) => a.c - b.c).forEach((k, i) => { if (i % 2) k.lanes = k.lanes.map(q => ({ ...q, k: -q.k })); });
   // 月台門所在邊緣：每個方向一條，K 型另一側為他線
   for (const d of [1, -1]) { const t = P.T[d]; const f = P.F.find(q => q.k === 'plat' && Math.abs(q.y - (t.y + 1.1)) < .1); P.D.push({ d, f: f.i, x: t.x + t.px * EDGE, y: f.y, px: t.px }); }
   if (P.single) P.D = [P.D.find(q => q.d === -1)]; // 單線：兩個方向共用同一座月台

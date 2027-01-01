@@ -1,7 +1,7 @@
 // 各站格局。樓梯、電扶梯、電梯、出口與設備的前後位置，量自臺北捷運公司「車站剖面相關位置圖」
 // （web.metro.taipei/img/ALL/stationprofile），存於 js/lines/。數值為沿月台的比例：0 = 站號小的一端，1 = 站號大的一端。
 // 剖面圖不含橫向位置與電扶梯台數，這兩項為推定。
-// st：[型式, 月台端, 穿堂端]，B = 樓梯加兩側電扶梯，C = 樓梯加單側電扶梯（板橋站照片），E = 電扶梯，S = 樓梯；pay：閘門位置，null 表示該端沒有出口
+// st：[型式, 月台端, 穿堂端]，B = 樓梯加兩側電扶梯，C = 樓梯加單側電扶梯（板橋站照片），相鄰兩座一上一下，E = 電扶梯，S = 樓梯；pay：閘門位置，null 表示該端沒有出口
 import { STATIONS, PLAT, STATION_HALF, TRACK_X } from './data.js';
 import { plan, outline } from './plan.js';
 import { findPass, walkTo, acrossTo } from './passage.js';
@@ -18,6 +18,7 @@ for (const s of STATIONS) {
   s.plan = { ty: 'U', env: 'T', half2: STATION_HALF, gy: null, T: { 1: { x: TRACK_X, y: 0, px: -1 }, '-1': { x: -TRACK_X, y: 0, px: 1 } } };
   const r = s.raw.r, L = s.lay = { info: r.info, wc: Z(r.wc), lock: Z(r.lock), aed: Z(r.aed), water: Z(r.water), lift: Z(r.lift), est: r.est };
   L.stairs = r.st.map(t => { const [, a, h] = t.split('.'), zf = Z(+('.' + a)), q = Math.sign(Z(+('.' + h)) - zf); return { t: t[0], zf, zh: zf + q * RUN, q, hw: HW[t[0]], lanes: LANE[t[0]] }; });
+  [...L.stairs].filter(q => q.t === 'C').sort((a, b) => a.zf - b.zf).forEach((q, i) => { if (i % 2) q.lanes = q.lanes.map(l => ({ ...l, k: -l.k })); }); // 單側電扶梯的樓梯：相鄰兩座一上一下
   { const o = [...L.stairs].sort((a, b) => a.zf - b.zf); for (let k = 0; k < 4; k++) for (let i = 1; i < o.length; i++) { const a = o[i - 1], b = o[i], gap = Math.min(b.zf, b.zh) - Math.max(a.zf, a.zh); if (gap < 2.99) { const m = (3 - gap) / 2; a.zf -= m; a.zh -= m; b.zf += m; b.zh += m; } } } // 兩座樓梯之間至少留 3 m
   L.info = r.info.map(Z);
   L.gates = r.pay.map((f, i) => f == null ? null : { z: Z(f), out: i ? -1 : 1 }).filter(Boolean); // out：付費區外側的方向

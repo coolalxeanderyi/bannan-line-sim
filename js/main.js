@@ -182,7 +182,7 @@ function stationVoice(dt) {
   if (G.where !== 'station') return ann.loop(0, 0); const p = G.p; let d = 99;
   const gs = cur(); if (gs.generic) for (const e of gs.escs || []) { const u = clamp((p.z - e.zf) * e.q, 0, e.run); d = Math.min(d, Math.hypot(p.x - e.x, p.z - e.zf - e.q * u, (p.y - e.y0 - e.rise * u / e.run) * 2.5)); }
   else for (const q of lay().stairs) for (const l of q.lanes) if (l.k) { const u = clamp((p.z - q.zf) * q.q, 0, RUN), y = FY + (CY - FY) * u / RUN; d = Math.min(d, Math.hypot(p.x - l.x, p.z - q.zf - q.q * u, (p.y - y) * 2.5)); }
-  ann.loop(G.focus, clamp(1.5 - d / 7, 0, 1));
+  ann.loop(G.focus, clamp(1.3 - d / 4.5, 0, 1));
   if (G.level === 'platform' && G.said !== G.focus && (G.platT = (G.platT || 0) + dt) > 9) { G.said = G.focus; G.platT = 0; if (!ann.busy && !G.trains.some(t => t.target === G.focus)) ann.say('spread', G.focus, 1); }
 }
 let nag = 0; const once = t => { if (performance.now() - nag > 2500) { nag = performance.now(); toast(t); } };

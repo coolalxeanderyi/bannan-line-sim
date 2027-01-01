@@ -91,10 +91,10 @@ export class Announcer {
     const n = c.createGain(); n.gain.value = g * k; c.createMediaElementSource(a).connect(n).connect(this.bus); return a.amp = { set: k => n.gain.setTargetAtTime(g * k, c.currentTime, .08) };
   }
   volume(v) { this.vol = v; if (this.bus) this.bus.gain.value = v; else this.el?.amp?.set(1); }
-  // 電扶梯旁循環播放的安全提醒：音量隨距離變化，i 為車站、k 為 0–1，其他廣播播放時壓低
+  // 電扶梯旁的安全提醒：走近才聽得到，播完一輪停 25 秒；i 為車站、k 為 0–1，其他廣播播放時靜音
   loop(i, k) {
     const f = k > .01 && (this.files['esc_' + STATIONS[i].code] || this.files['esc_' + LID] || this.files.esc); if (!f) { if (this.lp && !this.lp.paused) this.lp.pause(); return; }
-    if (this.lf !== f) { this.lp?.pause(); this.lp = new Audio('audio/' + f); this.lp.loop = true; this.lf = f; this.wire(this.lp, f, 0); }
-    this.lp.amp.set(k * (this.busy ? .4 : .85)); if (this.lp.paused) this.lp.play().catch(() => {});
+    if (this.lf !== f) { this.lp?.pause(); this.lp = new Audio('audio/' + f); this.lp.onended = () => { this.rest = performance.now() + 25000; }; this.rest = 0; this.lf = f; this.wire(this.lp, f, 0); }
+    this.lp.amp.set(this.busy ? 0 : k * .28); if (this.lp.paused && performance.now() > this.rest) this.lp.play().catch(() => {});
   }
 }
