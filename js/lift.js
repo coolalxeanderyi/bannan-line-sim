@@ -52,12 +52,12 @@ export class Lift {
     // 門側：兩側面板、門楣
     for (const e of [-1, 1]) c.box(M.steel, .34, 2.34, .05, e * .69, 1.17, F(.83)); c.box(M.steel, 1.7, .24, .05, 0, 2.24, F(.83)); c.box(M.frame, .5, .17, .012, 0, 2.235, F(.8));
     c.build(this.cab);
-    const ry = q > 0 ? Math.PI : 0, names = stops.map(s => s.name).reverse(), key = names.join(); padM ??= {}; padM[key] ??= new THREE.MeshStandardMaterial({ map: padTex(names), roughness: .35, metalness: .3 });
+    const ry = q > 0 ? Math.PI : 0, names = stops.map(s => s.name).reverse(), key = names.join(); padM ??= {}; padM[key] ??= new THREE.MeshStandardMaterial({ map: padTex(names), roughness: .35, metalness: .3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 });
     const add = (geo, m, X, y, V, r, r2 = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(X, y, F(V)); o.rotation.set(0, r, r2); this.cab.add(o); return o; };
     add(new THREE.PlaneGeometry(.24, .77), padM[key], q * .69, 1.28, .803, ry); // 門旁操作盤
     c.m.clear(); const side = -1; { const m = add(new THREE.BoxGeometry(.03, .2, .5), M.steel, side * .826, 1.12, -.1, 0); stops.forEach((s, i) => { const v = -.1 + (i - (n - 1) / 2) * .13; add(new THREE.CylinderGeometry(.03, .03, .02, 18), M.warm, side * .807, 1.12, v, 0, Math.PI / 2); }); m.name = '輪椅操作盤'; }
     // 樓層顯示：車廂內門楣與各層門楣共用一張畫面
-    this.tex = canvasTex(256, 80, () => {}); this.scr = own(new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false })); add(new THREE.PlaneGeometry(.46, .144), this.scr, 0, 2.235, .79, ry);
+    this.tex = canvasTex(256, 80, () => {}); this.scr = own(new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 })); add(new THREE.PlaneGeometry(.46, .144), this.scr, 0, 2.235, .79, ry);
     for (const s of stops) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.46, .144), this.scr); m.position.set(x + q * .72, s.y + HD + .19, Z(1.066)); m.rotation.y = q > 0 ? 0 : Math.PI; g.add(m); }
     // ── 門扇：各層外門與車廂門 ──
     this.leaf = leafGeo(M).map(([geo, mat]) => { const m = new THREE.InstancedMesh(geo, mat, n * 2 + 2); m.frustumCulled = false; m.renderOrder = mat.transparent ? 2 : 0; g.add(m); return m; });

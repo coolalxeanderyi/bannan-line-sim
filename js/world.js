@@ -11,7 +11,7 @@ export { PX, DOORS_Z };
 export const CY = 5.9;                    // 穿堂層地面高度
 const WX = 9.7, TR = 2.75, TCY = 2.05;
 
-export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8' }))); }
+export function sign(w, h, px, draw) { const t = canvasTex(Math.round(w * px), Math.round(h * px), draw); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), own(new THREE.MeshBasicMaterial({ map: t, color: '#e8e8e8', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }))); }
 
 // 全高月台門上方的淺色門楣：黑字站名，路線色塊內為行進方向
 export function creamBand(c, w, h, S, T, last, left) {
@@ -135,7 +135,7 @@ export class Station {
     for (const d of [-1, 1]) for (const z of this.hangZ) { const hang = hangs[!S.exits.lo.length ? 0 : !S.exits.hi.length ? 1 : z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
     for (const d of [-1, 1]) {
       // 列車到站顯示器
-      const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false })), geo = new THREE.PlaneGeometry(1.15, .65);
+      const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 })), geo = new THREE.PlaneGeometry(1.15, .65);
       (this.pids ??= {})[d] = p; for (const z of [-60, -34, -9, 9, 34, 60]) for (const r of [0, Math.PI]) put(new THREE.Mesh(geo, mat), d * 3.85, FY + 2.62, z + (r ? -.02 : .02), r);
       this.setPids(d, null);
     }
@@ -144,10 +144,10 @@ export class Station {
     const Y = S.lay; let f = true; for (const G of Y.gates) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI); f = false; }
     if (S.transfers.length) { const t = sign(5, .4, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('轉乘', 20, h / 2); chips(c, S.transfers, 110, h / 2, 34); }); Y.gates.forEach((G, k) => put(k ? new THREE.Mesh(t.geometry, t.material) : t, 0, CY + 1.95, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI)); for (const r of [0, Math.PI]) { const u = new THREE.Mesh(t.geometry, t.material); u.scale.setScalar(.6); put(u, 2.8, FY + 2.28, this.hangZ[0] + (r ? -.02 : .02), r); } }
   }
-  setPids(d, sec, note) {
-    const key = sec == null ? note || '-' : sec > 60 ? Math.ceil(sec / 60) + '分' : sec > 20 ? '1分' : '進站中'; if (this['p' + d] === key) return; this['p' + d] = key;
+  setPids(d, sec, note, to) {
+    const key = sec == null ? note || '-' : sec > 60 ? Math.ceil(sec / 60) + '分' : sec > 20 ? '1分' : '進站中'; if (this['p' + d] === key + to) return; this['p' + d] = key + to;
     const t = this.pids[d], g = t.g, T = terminal(d); g.fillStyle = '#0c2036'; g.fillRect(0, 0, 512, 288); g.fillStyle = LINE_COLOR; g.fillRect(0, 0, 512, 66); g.fillStyle = LINE_TEXT; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `bold 34px ${FONT}`; g.fillText(LINE_ZH, 18, 34); g.textAlign = 'right'; g.fillText(this.S.zh, 494, 34); g.fillStyle = '#fff';
-    g.textAlign = 'center'; if (T.i === this.i) { fit(g, '本月台列車為終點站', 256, 170, 480, 44); } else { fit(g, '往 ' + T.zh, 256, 120, 480, 46); g.fillStyle = key === '進站中' ? '#ffcf3a' : '#7ff0a6'; fit(g, key, 256, 215, 480, 80); } t.needsUpdate = true;
+    g.textAlign = 'center'; if (T.i === this.i) { fit(g, '本月台列車為終點站', 256, 170, 480, 44); } else { fit(g, '往 ' + (to || T.zh), 256, 120, 480, 46); g.fillStyle = key === '進站中' ? '#ffcf3a' : '#7ff0a6'; fit(g, key, 256, 215, 480, 80); } t.needsUpdate = true;
   }
   // 候車乘客：門開時走入車廂，列車離站後補上
   people(g) {
@@ -210,6 +210,7 @@ export class World {
     if (line.outdoor) { this.sky = makeSky(); scene.add(this.sky); }
   }
   station(i) { let s = this.stations.get(i); if (!s) { s = new (STATIONS[i].ty === 'U' ? Station : GStation)(this.M, this.line, i); this.stations.set(i, s); this.scene.add(s.group); } return s; }
+  clear() { for (const m of [this.stations, this.chunks, this.pg]) { for (const o of m.values()) if (o.dispose) o.dispose(); else { o.removeFromParent(); dispose(o); } m.clear(); } }
   // 只保留附近的車站與隧道；每次最多產生少量，避免卡頓
   update(s, dir, all) {
     let budget = all ? 1e9 : 1; const L = this.line, far = L.kind(s) === 'T' ? 480 : 640;

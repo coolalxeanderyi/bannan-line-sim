@@ -73,6 +73,8 @@ export function floorTex([c, pat, alt]) {
   }, [z, z]);
 }
 
+// 屋頂在 x 處的高度，供吊燈的吊桿使用
+export const roofY = (kind, x0, x1, H, x) => { const W = x1 - x0, u = (x - (x0 + x1) / 2) / W, r = { gable: Math.min(2.5, W * .2), space: 3, arch: Math.min(2, W * .2), rib: Math.min(1.7, W * .16) }[kind]; return H + .12 + r * (kind === 'gable' || kind === 'space' ? 1 - Math.abs(u) * 2 : 1 - 4 * u * u); };
 // 高架站屋頂。rect：[x0, x1, z0, z1]，H：簷口高度。型式：gable 斜屋架、space 立體桁架、arch 拱頂、rib 彩色弧形肋架
 export function roof(b, M, mat, cache, [kind, c, skin], [x0, x1, z0, z1], H, close = []) {
   const W = x1 - x0, xc = (x0 + x1) / 2, L = z1 - z0, zc = (z0 + z1) / 2; if (L < 1) return;

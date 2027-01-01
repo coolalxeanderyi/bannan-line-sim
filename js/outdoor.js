@@ -24,6 +24,8 @@ export function region(s, line) {
   if (LID === 'G2') return { L: 'river', R: 'city' };
   return { L: 'city', R: 'city' };
 }
+// 車站半長：大廳可能比月台長，造景要避開整個站體
+const REACH = [], reach = i => REACH[i] ??= Math.max(STATIONS[i].plan.half2, ...(STATIONS[i].plan.F || []).flatMap(f => f.R.flatMap(r => [-r[2], r[3]])));
 export function openChunk(M, line, s0, s1) {
   const x = mats(M), g = new THREE.Group(), o = line.point(s0).clone(), n = Math.max(1, Math.round((s1 - s0) / 5)), fr = []; g.position.copy(o); const T = [1, -1];
   for (let i = 0; i <= n; i++) { const s = s0 + (s1 - s0) * i / n, t = line.tangent(s), h = Math.hypot(t.x, t.z), a = line.rel(s, 1), b = line.rel(s, -1); fr.push({ s, p: line.point(s).clone().sub(o), rx: -t.z / h, rz: t.x / h, t: { 1: a, '-1': b }, g: line.ground(s), k: line.kind(s), lo: Math.min(a[0], b[0]), hi: Math.max(a[0], b[0]) }); }
@@ -56,7 +58,7 @@ export function openChunk(M, line, s0, s1) {
   inst(G.pier, x.deck, piers); inst(G.box, x.deck, caps);
   // 街廓：避開路線本身
   const R = rnd(Math.round(s0) * 7919 + LID.charCodeAt(0) * 131 + LID.length), B = x.build.map(() => []), roofs = [], leaf = [], leaf2 = [], trunk = [], hills = [], near = []; for (let s = Math.max(0, mid.s - 900); s < mid.s + 900; s += 15) near.push(line.point(s).clone());
-  const clear = (p, r) => { const wx = p[0] + o.x, wz = p[2] + o.z; return near.every(q => (q.x - wx) ** 2 + (q.z - wz) ** 2 > r * r); }, stn = (s, k = 8) => line.stationS.some((q, i) => Math.abs(q - s) < STATIONS[i].plan.half2 + k);
+  const clear = (p, r) => { const wx = p[0] + o.x, wz = p[2] + o.z; return near.every(q => (q.x - wx) ** 2 + (q.z - wz) ** 2 > r * r); }, stn = (s, k = 8) => line.stationS.some((q, i) => Math.abs(q - s) < reach(i) + k);
   const tree = (s, a, k = 1) => { if (stn(s) && Math.abs(a) < 34) return; const y = line.ground(s), p = at(s, a, y); if (!clear(p, 6)) return; const h = (2.4 + R() * 1.6) * k, r = (1.5 + R() * 1.1) * k; trunk.push([...p, 1.4 * k, h, 1.4 * k]); (R() < .5 ? leaf : leaf2).push([p[0], p[1] + h + r * .55, p[2], R() * 6, r, r * (.9 + R() * .4), r]); };
   for (const [e, kind] of [[-1, reg.L], [1, reg.R]]) {
     const b0 = (road ? 14 : 7); if (road || kind !== 'hill') for (let s = s0 + 4; s < s1; s += 9 + R() * 5) if (!stn(s)) tree(s, (e > 0 ? mid.hi : mid.lo) + e * (road ? 13.3 : 7.5 + R() * 3), road ? .85 : 1);

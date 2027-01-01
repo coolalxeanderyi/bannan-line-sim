@@ -93,8 +93,8 @@ export class TrainModel {
       P.crowds.forEach(c => c.sit.shared = c.stand.shared = true);
     }
     this.front = canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#050a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fb0ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(g, terminal(dir).zh, w / 2, h / 2 + 2, w - 20, 50); });
-    this.frontMat = own(new THREE.MeshBasicMaterial({ map: this.front, toneMapped: false }));
-    this.lcd = new Lcd(); this.lcdMat = {}; for (const s of [-1, 1]) this.lcdMat[s] = own(new THREE.MeshBasicMaterial({ map: this.lcd.t[s], toneMapped: false, color: '#dcdcdc' }));
+    this.frontMat = own(new THREE.MeshBasicMaterial({ map: this.front, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }));
+    this.lcd = new Lcd(); this.lcdMat = {}; for (const s of [-1, 1]) this.lcdMat[s] = own(new THREE.MeshBasicMaterial({ map: this.lcd.t[s], toneMapped: false, color: '#dcdcdc', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }));
     this.stand = []; this.clock = Math.random() * 9;
     this.doors = [];
     for (let i = 0; i < CARS; i++) {
@@ -111,6 +111,7 @@ export class TrainModel {
     const sideG = new THREE.PlaneGeometry(.95, .13); for (const car of this.cars) for (const s of [-1, 1]) { const m = new THREE.Mesh(sideG, this.frontMat); m.position.set(s * (HW + .02), WTOP - .1, 0); m.rotation.y = s * Math.PI / 2; car.add(m); }
     this.setDoor(0);
   }
+  setDest(zh) { const g = this.front.g, w = 512, h = 64; g.fillStyle = '#050a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fb0ff'; fit(g, zh, w / 2, h / 2 + 2, w - 20, 50); this.front.needsUpdate = true; }
   setDoor(k, side = -1) { if (k === this.dk && side === this.ds) return; this.dk = k; this.ds = side; const e = k * k * (3 - 2 * k); const m = new THREE.Matrix4(); let n = 0; for (const s of [-1, 1]) for (const z of DOOR_Z) for (const q of [-1, 1]) { m.makeTranslation(s * (HW + .045), Y0, z + q * (DW / 2 + (s === side ? e * (DW - .04) : 0))); for (const d of this.doors) d.setMatrixAt(n, m); n++; } for (const d of this.doors) d.instanceMatrix.needsUpdate = true; }
   update(sim, line, dt, near) {
     const f = this.f ??= new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();

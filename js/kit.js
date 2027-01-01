@@ -77,6 +77,9 @@ export function makeMaterials() {
     leaf: new THREE.MeshStandardMaterial({ color: '#b9c6cc', roughness: .2, metalness: .6, transparent: true, opacity: .72 }), bandc: std('#8a7466', .5), flap: new THREE.MeshStandardMaterial({ color: '#3f9be0', roughness: .15, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide }), green2: std('#3f8f5a', .5), shutter: std('#9ea4a7', .4, .6),
     desk: std('#4a5359', .85, 0, { envMapIntensity: .5 }), wood: std('#8d6a49', .6), skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 }),
   };
+  // 貼在牆面、地面上的薄件往鏡頭方向偏移幾個深度單位，遠看也不會與底面交錯閃爍；數字大的在上層
+  const LAYER = { step: 1, voidc: -1, concrete: -1, slab: -1, white: 1, concourse: 1, dark: 2, bandc: 2, tactile: 2, steel: 3, escal: 3, orange: 3, frame: 4, blue: 4, cap: 5, yellow: 5, line: 5 };
+  for (const [k, n] of Object.entries(LAYER)) Object.assign(M[k], { polygonOffset: true, polygonOffsetFactor: n > 0 ? -.3 * n : .3, polygonOffsetUnits: -4 * n });
   // 隧道環片，每 10 公尺一盞燈
   const seg = canvasTex(1024, 512, (g, w, h) => {
     g.fillStyle = '#6d6b68'; g.fillRect(0, 0, w, h); noise(g, w, h, 26000, .14);

@@ -5,13 +5,14 @@ import { box, own, canvasTex, fit, badge, roundRect, FONT, EN, Batch } from './k
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, TRANSFERS } from './data.js';
 
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
+import { W as PW, H as PH, buildPass } from './passage.js';
 const CY = 5.9, PX = 4.98, WX = 9.7;
 const cache = new Map();
 // 共用標示貼圖：同一種標示全站只用一個 InstancedMesh
 export function decal(key, w, h, px, draw, o = {}) {
   if (!cache.has(key)) {
     const map = canvasTex(Math.round(w * px), Math.round(h * px), draw), geo = new THREE.PlaneGeometry(w, h); geo.shared = true;
-    const mat = o.glow ? new THREE.MeshBasicMaterial({ map, toneMapped: false }) : new THREE.MeshStandardMaterial({ map, roughness: .5, transparent: !!o.alpha, depthWrite: !o.alpha, polygonOffset: !!o.alpha, polygonOffsetFactor: -2 });
+    const mat = o.glow ? new THREE.MeshBasicMaterial({ map, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 }) : new THREE.MeshStandardMaterial({ map, roughness: .5, transparent: !!o.alpha, depthWrite: !o.alpha, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -36 });
     cache.set(key, { geo, mat });
   }
   return cache.get(key);
@@ -102,7 +103,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     }
     // 側牆與背面
     const tri = new THREE.Shape(); tri.moveTo(at(0), FY); tri.lineTo(at(run), FY); tri.lineTo(at(run), CY - .15);
-    for (const e of [-1, 1]) { const m = new THREE.ShapeGeometry(tri); m.rotateY(-Math.PI / 2); const m2 = m.clone(); m2.index.array.reverse(); m2.computeVertexNormals(); b.add(inner, m, e * (hw - .01), 0, 0); b.add(inner, m2, e * hw, 0, 0); b.box(M.dark, .04, .14, run, e * (hw + .01), FY + .07, zc); b.box(M.steel, .05, .1, len, e * (hw + .01), yc - .12, zc, -q * ang); }
+    for (const e of [-1, 1]) { const m = new THREE.ShapeGeometry(tri); m.rotateY(-Math.PI / 2); const m2 = m.clone(); m2.index.array.reverse(); m2.computeVertexNormals(); b.add(inner, m, e * hw - .005, 0, 0); b.add(inner, m2, e * hw + .005, 0, 0); b.box(M.dark, .04, .14, run, e * (hw + .01), FY + .07, zc); b.box(M.steel, .05, .1, len, e * (hw + .01), yc - .12, zc, -q * ang); }
     const zb = at(run); b.box(inner, hw * 2, rise - .15, .1, 0, yc, zb); b.box(M.dark, hw * 2 + .02, .14, .13, 0, FY + .07, zb);
     const zf2 = zb + q * .08, ry = q > 0 ? 0 : Math.PI;
     if (hw > 2) { for (const x of [-1.35, .15]) p.box(M.steel, 1.36, 1.66, .07, x * q, FY + 1.5, zb + q * .06); maps.push([-1.35 * q, FY + 1.5, zb + q * .1, ry]); routes.push([.15 * q, FY + 1.5, zb + q * .1, ry]); put('hydrant', q * 1.75, FY + 1, zf2 + q * .01, ry); b.box(M.ext, .8, 1.15, .05, q * 1.75, FY + 1, zb + q * .055); }
@@ -128,7 +129,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     else if (c !== 'none') { p.box(colM, .8, 3.3, .8, 0, FY + 1.65, Z); b.box(M.dark, .83, .14, .83, 0, FY + .07, Z); for (const y of [1.15, 2.25]) b.box(M.frame, .806, .012, .806, 0, FY + y, Z); for (const ex of [-1, 1]) for (const ez of [-1, 1]) b.box(M.steel, .035, 3.2, .035, ex * .395, FY + 1.7, Z + ez * .395); }
     if (c !== 'none') { block('platform', 0, Z, 1, 1); for (const d of [-1, 1]) { const o = c === 'round' ? .49 : .41; put('colNo', d * o, FY + 1.75, Z, d * Math.PI / 2); if (k % 5 === 1) put('noFood', d * (o + .005), FY + 1.13, Z, d * Math.PI / 2); if (k % 5 === 2) { put('alarm', d * (o + .06), FY + 1.35, Z, d * Math.PI / 2); b.box(M.ext, .1, .4, .32, d * (o - .0), FY + 1.35, Z); } } }
     if (k % 4 === 1 || k % 4 === 3) { const ze = Z + q * .72; p.box(M.ext, .5, .24, .28, 0, FY + .12, ze); put('extLabel', 0, FY + .13, ze + .145, 0); put('extLabel', 0, FY + .13, ze - .145, Math.PI); for (const e of [-.12, .12]) { p.cyl(M.ext, .075, .42, e, FY + .43, ze, 0, 0, 0, 14); p.cyl(M.sticker, .077, .14, e, FY + .42, ze, 0, 0, 0, 14); p.cyl(M.dark, .03, .09, e, FY + .68, ze, 0, 0, 0, 8); p.box(M.dark, .03, .03, .15, e, FY + .73, ze + .03); } block('platform', 0, ze, .6, .5); }
-    if (clearP(Y, z + 4.5, 3.6) && z < 62) { const zb = Z + q * 4.5; for (const e of [-1, 1]) { for (let s = 0; s < 4; s++) { const zz = zb - .84 + s * .56; p.box(M.pole, .4, .025, .5, e * .32, FY + .45, zz); p.box(M.pole, .025, .36, .5, e * .1, FY + .68, zz, 0, 0, e * .16); if (s) p.box(M.escal, .36, .02, .03, e * .32, FY + .66, zz - .28); if (s) p.box(M.escal, .02, .2, .03, e * .48, FY + .56, zz - .28); } b.box(M.dark, .06, .05, 2.2, e * .3, FY + .41, zb); for (const f of [-.8, .8]) { p.box(M.escal, .07, .4, .07, e * .3, FY + .2, zb + f); p.box(M.escal, .42, .03, .1, e * .3, FY + .015, zb + f); } } block('platform', 0, zb, 1.3, 2.5); }
+    if (clearP(Y, z + 4.5, 3.6) && z < 62) { const zb = Z + q * 4.5; for (const e of [-1, 1]) { for (let s = 0; s < 4; s++) { const zz = zb - .84 + s * .56; p.box(M.pole, .4, .025, .5, e * .32, FY + .45, zz); p.box(M.pole, .025, .44, .5, e * .1, FY + .64, zz, 0, 0, e * .16); if (s) p.box(M.escal, .36, .02, .03, e * .32, FY + .66, zz - .28); if (s) p.box(M.escal, .02, .2, .03, e * .48, FY + .56, zz - .28); } b.box(M.dark, .06, .05, 2.2, e * .3, FY + .41, zb); for (const f of [-.8, .8]) { p.box(M.escal, .07, .4, .07, e * .3, FY + .2, zb + f); p.box(M.escal, .42, .03, .1, e * .3, FY + .015, zb + f); } } block('platform', 0, zb, 1.3, 2.5); }
   }
   // ── 電梯 ──
   const lz = Y.lift, lq = Y.liftQ; st.lift = new Lift(M, b, p, g, { x: 0, z: lz, q: lq, stops: [{ k: 'platform', y: FY, name: '月台', top: 4.39 }, { k: 'concourse', y: CY, name: '大廳', top: 8.95 }] });
@@ -156,13 +157,14 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
   // ── 穿堂層 ──
   const wallM = theme, W = 2.9, H = 2.55, inHoleX = z => holeAt(Y, z, .3);
   // 側牆與端牆在出口處留開口
-  const wall = (cuts, lo, hi, seg) => { let l = lo; for (const c of [...cuts].sort((x, y) => x - y)) { if (c - W / 2 > l) seg(l, c - W / 2, 0); seg(c - W / 2, c + W / 2, H); l = c + W / 2; } if (hi > l) seg(l, hi, 0); };
+  const wall = (cuts, lo, hi, seg) => { let l = lo; for (const [c, w, h] of cuts.map(c => c.length ? c : [c, W, H]).sort((x, y) => x[0] - y[0])) { if (c - w / 2 > l) seg(l, c - w / 2, 0); seg(c - w / 2, c + w / 2, h); l = c + w / 2; } if (hi > l) seg(l, hi, 0); };
   const ends = { 1: Y.exits.filter(e => e.end === 1), '-1': Y.exits.filter(e => e.end === -1) };
   for (const q of [-1, 1]) ends[q].forEach((e, i) => e.x = ends[q].length === 1 ? 0 : (i - (ends[q].length - 1) / 2) * 6);
-  for (const d of [-1, 1]) wall(Y.exits.filter(e => e.side === d).map(e => e.z), -END, END, (a, c, y0) => { const z = (a + c) / 2, w = c - a; b.box(wallM, .12, 3.2 - y0, w, d * (WX - .05), CY + y0 + (3.2 - y0) / 2 - .1, z); if (!y0) { b.box(M.blue, .14, .3, w, d * (WX - .052), CY + 2.6, z); b.box(M.dark, .05, .16, w, d * (WX - .13), CY + .08, z); for (let k = a + 1.2; k < c - .5; k += 2.4) b.box(M.frame, .02, 2.4, .015, d * (WX - .115), CY + 1.28, k); } });
+  const ps = S.pass; if (ps) buildPass(M, g, b, p, ps, S.code, S.to, put);
+  for (const d of [-1, 1]) wall([...Y.exits.filter(e => e.side === d).map(e => e.z), ...ps?.sg === d ? [[ps.z, PW, PH]] : []], -END, END, (a, c, y0) => { const z = (a + c) / 2, w = c - a; b.box(wallM, .12, 3.2 - y0, w, d * (WX - .05), CY + y0 + (3.2 - y0) / 2 - .1, z); if (!y0) { b.box(M.blue, .14, .3, w, d * (WX - .052), CY + 2.6, z); b.box(M.dark, .05, .16, w, d * (WX - .13), CY + .08, z); for (let k = a + 1.2; k < c - .5; k += 2.4) b.box(M.frame, .02, 2.4, .015, d * (WX - .115), CY + 1.28, k); } });
   for (const q of [-1, 1]) wall(ends[q].map(e => e.x), -WX, WX, (a, c, y0) => { const x = (a + c) / 2, w = c - a; b.box(wallM, w, 3.2 - y0, .14, x, CY + y0 + (3.2 - y0) / 2 - .1, q * END); if (!y0) { b.box(M.blue, w, .3, .16, x, CY + 2.6, q * END); b.box(M.dark, w, .16, .05, x, CY + .08, q * (END - .08)); for (let k = a + 1.2; k < c - .5; k += 2.4) b.box(M.frame, .015, 2.4, .02, k, CY + 1.28, q * (END - .075)); } });
   const nearExit = (d, z, r) => Y.exits.some(e => e.side === d && Math.abs(e.z - z) < r + W / 2 + .2);
-  const taken = { 1: [], '-1': [] }; // 牆邊設備：避開出口、閘門與彼此
+  const taken = { 1: [], '-1': [] }; if (ps) taken[ps.sg].push([ps.z, PW / 2 + .2]); // 牆邊設備：避開出口、閘門與彼此
   const spot = (z, r, d0 = 1) => { for (let k = 0; k < 60; k++) for (const s of k ? [1, -1] : [1]) for (const d of [d0, -d0]) { const zz = z + s * k * .7; if (Math.abs(zz) > END - r - .3 || nearExit(d, zz, r) || Y.gates.some(g => Math.abs(g.z - zz) < r + 2) || taken[d].some(([t, R]) => Math.abs(t - zz) < r + R + .15)) continue; taken[d].push([zz, r]); return [d, zz]; } return null; };
   const wallAt = (r, f, z, d0) => { const s = spot(z, r, d0); if (s) f(s[0], s[1], -s[0] * Math.PI / 2); };
   // 出口：通道、樓梯與電扶梯
@@ -190,7 +192,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     b.box(M.frame, 5.06, .66, .04, 0, CY + 2.5, z + out); for (const e of [-2, 2]) b.cyl(M.dark, .016, .35, e, CY + 2.95, z + out, 0, 0, 0, 6);
   }
   // 剖面圖標示的設備：廁所、置物櫃、AED、飲水機
-  wallAt(1.6, (d, c, r) => { put('wc', d * 9.6, CY + 2.35, c, r); for (const e of [-.75, .75]) { put('staff2', d * 9.6, CY + 1.05, c + e, r); } }, Y.wc, 1);
+  wallAt(1.6, (d, c, r) => { put('wc', d * 9.6, CY + 2.27, c, r); for (const e of [-.75, .75]) { put('staff2', d * 9.6, CY + 1.05, c + e, r); } }, Y.wc, 1);
   wallAt(1.6, (d, c, r) => { p.box(M.steel, .6, 1.95, 3.05, d * 9.3, CY + .98, c); put('locker', d * 8.99, CY + .98, c, r); block('concourse', d * 9.2, c, 1, 3.3); }, Y.lock, -1);
   wallAt(.4, (d, c, r) => { put('aed', d * 9.57, CY + 1.5, c, r); p.box(M.white, .1, .54, .46, d * 9.62, CY + 1.5, c); }, Y.aed, 1);
   wallAt(.5, (d, c, r) => { p.box(M.steel, .42, 1.15, .5, d * 9.4, CY + .58, c); b.box(M.blue, .02, .3, .4, d * 9.185, CY + .95, c); put('water', d * 9.6, CY + 1.75, c, r); }, Y.water, -1);

@@ -9,8 +9,23 @@ export const LANES = { // k：1 上行、-1 下行、0 樓梯
   E: [{ x: -.62, w: 1, k: -1 }, { x: .62, w: 1, k: 1 }], S: [{ x: 0, w: 2.5, k: 0 }], D: [{ x: -.62, w: 1.2, k: 0 }, { x: .66, w: 1, k: 1 }],
 };
 export const LHW = { B: 2.35, C: 1.85, E: 1.32, S: 1.42, D: 1.4 };
-const SLOPE = 1.875, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const SLOPE = 1.875;
 const Z = f => (.5 - f) * 2 * (PL - 3);
+
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), uq = a => [...new Set(a.map(v => +v.toFixed(3)))].sort((p, q) => p - q);
+export const inside = (R, x, z) => R.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
+// 多個矩形的聯集扣掉開口，切成不重疊的長條
+export function cells(rects, holes = []) {
+  const all = [...rects, ...holes], xs = uq(all.flatMap(r => [r[0], r[1]])), zs = uq(all.flatMap(r => [r[2], r[3]])), out = [];
+  for (let i = 1; i < xs.length; i++) { let s = null; for (let j = 1; j <= zs.length; j++) { const x = (xs[i] + xs[i - 1]) / 2, z = (zs[j] + zs[j - 1]) / 2, ok = j < zs.length && inside(rects, x, z) && !inside(holes, x, z); if (ok && s == null) s = zs[j - 1]; if (!ok && s != null) { out.push([xs[i - 1], xs[i], s, zs[j - 1]]); s = null; } } }
+  return out;
+}
+// 聯集的外框：ax 為法線軸，sg 為朝外方向
+export function outline(rects) {
+  const xs = uq(rects.flatMap(r => [r[0], r[1]])), zs = uq(rects.flatMap(r => [r[2], r[3]])), out = [], C = (i, j) => i > 0 && j > 0 && i < xs.length && j < zs.length && inside(rects, (xs[i] + xs[i - 1]) / 2, (zs[j] + zs[j - 1]) / 2);
+  const run = (ax, P, Q, f) => P.forEach((p, i) => { let s = null, g = 0; for (let j = 1; j <= Q.length; j++) { const a = f(i, j), c = f(i + 1, j), sg = a === c ? 0 : a ? 1 : -1; if (s != null && sg !== g) { out.push({ ax, p, a: s, b: Q[j - 1], sg: g }); s = null; } if (sg && s == null) { s = Q[j - 1]; g = sg; } } });
+  run('x', xs, zs, C); run('z', zs, xs, (i, j) => C(j, i)); return out;
+}
 
 // 同一直行上的樓梯與電梯彼此推開，至少留 gap 公尺
 function spread(items, lim, gap = 2.6) {

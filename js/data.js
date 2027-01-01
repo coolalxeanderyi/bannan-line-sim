@@ -19,7 +19,7 @@ export const LINES = {
   R2: { zh: '新北投支線', en: 'Xinbeitou Branch', color: '#f08ba0', car: 'C371B', dep: '北投 ⇄ 新北投', n: 2, pre: 'R' },
   G2: { zh: '小碧潭支線', en: 'Xiaobitan Branch', color: '#cfdb00', car: 'C371B', dep: '七張 ⇄ 小碧潭', n: 2, pre: 'G' },
 };
-const want = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('line') : globalThis.process?.env?.LINE;
+const want = new URL(import.meta.url).search.slice(1) || (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('line') : globalThis.process?.env?.LINE);
 export const LID = LINES[want] ? want : 'BL';
 export const LINE = LINES[LID], LINE_COLOR = LINE.color, LINE_PRE = LINE.pre || LID, LINE_ZH = LINE.zh.replace(/（.*/, '');
 export const LINE_TEXT = DARK_TEXT.has(LID) || DARK_TEXT.has(LINE_PRE) && LID === 'O2' ? '#1c1c1c' : '#fff';

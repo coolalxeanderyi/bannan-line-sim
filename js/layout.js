@@ -3,15 +3,17 @@
 // 剖面圖不含橫向位置與電扶梯台數，這兩項為推定。
 // st：[型式, 月台端, 穿堂端]，B = 樓梯加兩側電扶梯，C = 樓梯加單側電扶梯（板橋站照片），E = 電扶梯，S = 樓梯；pay：閘門位置，null 表示該端沒有出口
 import { STATIONS, PLAT, STATION_HALF, TRACK_X } from './data.js';
-import { plan } from './plan.js';
+import { plan, outline } from './plan.js';
+import { findPass, walkTo, acrossTo } from './passage.js';
 export const RUN = 9, LEN = 142, END = 73;
 const Z = f => (.5 - f) * LEN;
 const LANE = { B: [{ x: -1.62, w: 1, k: -1 }, { x: 0, w: 2, k: 0 }, { x: 1.62, w: 1, k: 1 }], C: [{ x: -.7, w: 2.1, k: 0 }, { x: 1.12, w: 1, k: 1 }], E: [{ x: -.62, w: 1, k: -1 }, { x: .62, w: 1, k: 1 }], S: [{ x: 0, w: 2.5, k: 0 }] }; // k：1 上行、-1 下行、0 樓梯
 export const HW = { B: 2.35, C: 1.85, E: 1.32, S: 1.42 }, OPEN = 5.2;
+const seek = (s, o) => { s.across = acrossTo(s.code); s.to = s.across ? null : walkTo(s.code); if (s.to) { s.pass = findPass(o); if (!s.pass) console.warn('找不到轉乘通道位置', s.code); } };
 for (const s of STATIONS) {
   if (s.ty !== 'U') { // 其他站型由 plan.js 規劃
     s.plan = plan(s); const env = { K: 'T', SU: 'T' }[s.ty] || (s.ty === 'SK' ? (s.code[0] === 'Y' ? 'B' : 'T') : s.ty === 'I' ? (s.code === 'BR16' ? 'B' : 'T') : s.ty === 'SO' && /^R2[3-7]/.test(s.code) ? 'G' : 'B');
-    s.plan.env = env; s.plan.half2 = s.ty === 'SK' ? PLAT + 26 : STATION_HALF; if (env === 'T') s.plan.gy = null; continue;
+    s.plan.env = env; s.plan.half2 = s.ty === 'SK' ? PLAT + 26 : STATION_HALF; if (env === 'T') s.plan.gy = null; { const P = s.plan, O = P.F.map(f => outline(f.R)), T = [...new Set([P.T[1], P.T[-1]])]; seek(s, { F: P.F, E: P.E, K: P.K, V: P.V, G: P.G, T, edges: f => P.F[f].wall === 'none' ? [] : O[f], floors: P.F.map(f => f.i) }); } continue;
   }
   s.plan = { ty: 'U', env: 'T', half2: STATION_HALF, gy: null, T: { 1: { x: TRACK_X, y: 0, px: -1 }, '-1': { x: -TRACK_X, y: 0, px: 1 } } };
   const r = s.raw.r, L = s.lay = { info: r.info, wc: Z(r.wc), lock: Z(r.lock), aed: Z(r.aed), water: Z(r.water), lift: Z(r.lift), est: r.est };
@@ -36,6 +38,8 @@ for (const s of STATIONS) {
   { const room = d => Math.min(...[...L.stairs.flatMap(k => [k.zf, k.zh]), ...L.holes.flatMap(h => [h.a, h.b]), ...L.gates.map(k => k.z), d * 71].map(z => (z - L.lift) * d).filter(v => v > 0)); L.liftQ = room(1) >= room(-1) ? 1 : -1; } // 電梯門開向較寬敞的一側
   let side = 1; L.exits = Object.entries(r.ex).map(([no, f]) => { const z = Z(f), end = f < .02 ? 1 : f > .98 ? -1 : 0; return { no, zh: s.raw.nm?.[no] || s.raw.lb?.[r.pay[1] != null && f > r.pay[1] ? 1 : 0] || '', el: r.el.map(String).includes(no), z, end, f }; }).sort((a, b) => a.f - b.f);
   for (const e of L.exits) if (!e.end) { e.side = side; side *= -1; }
+  { const F = [{ y: 5.9, k: 'hall', R: [[-9.64, 9.64, -END, END]] }];
+    seek(s, { F, E: L.exits.filter(e => !e.end).map(e => ({ f: 0, ax: 'x', sg: e.side, x: e.side * 9.64, z: e.z })), K: L.holes.map(h => ({ lo: -1, hi: 0, x: 0, hw: h.hw, a: h.a, b: h.b })), V: [{ fs: [0], x: 0, z: L.lift }], G: L.gates.map(g => ({ f: 0, z: g.z, x0: -9.7, x1: 9.7, out: g.out })), T: [], edges: () => [-1, 1].map(sg => ({ ax: 'x', p: sg * 9.64, a: -END, b: END, sg })), floors: [0] }); }
   s.exits = { lo: L.exits.filter(e => r.pay[0] != null && e.f < r.pay[0]), hi: L.exits.filter(e => r.pay[1] != null && e.f > r.pay[1]) };
 }
 // 月台或穿堂層某點是否淨空（r 為半徑）

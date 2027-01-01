@@ -2,6 +2,7 @@
 :root{--b:#0070bd;--p:rgba(10,18,26,.86);--t:#eef4f8;--m:#a3b4c1}
 html,body{height:100%;overflow:hidden;background:#050608;color:var(--t);font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei","WenQuanYi Zen Hei",system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#fade{position:fixed;inset:0;background:#050608;opacity:0;pointer-events:none;transition:opacity .28s}#fade.on{opacity:1}
 #loading{position:fixed;inset:0;display:grid;place-items:center}
 button,select{font:inherit;color:inherit;min-height:44px;border:1px solid #ffffff2e;background:#1c2a36;border-radius:8px;padding:6px 14px;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible+*{outline:3px solid #ffcf3a;outline-offset:2px}

@@ -2,7 +2,7 @@
 import assert from 'node:assert'; import { open } from './lib.mjs'; const [, , which, a0 = 0, a1 = 23] = process.argv, { p, errs, close } = await open({ viewport: { width: 320, height: 200 } });
 if (which === 'mouse') {
   await p.click('input[value=ride]', { force: true }); await p.click('#go'); await p.waitForTimeout(600); const st = () => p.evaluate(() => ({ lock: document.pointerLockElement?.id || null, yaw: __sim.look.yaw, pitch: __sim.look.pitch, paused: !document.getElementById('pause').hidden, notch: __sim.G?.my?.notch }));
-  const s0 = await st(); await p.mouse.move(120, 100); await p.mouse.move(180, 90); await p.waitForTimeout(100); const s1 = await st(); await p.keyboard.press('Tab'); await p.waitForTimeout(200); const s2 = await st(); await p.keyboard.press('Tab'); await p.waitForTimeout(1700); const s3 = await st(); await p.evaluate(() => document.exitPointerLock()); await p.waitForTimeout(200); const s4 = await st();
+  const s0 = await st(); await p.mouse.move(120, 100); await p.mouse.move(180, 90); await p.waitForTimeout(100); const s1 = await st(); await p.keyboard.press('Tab'); await p.waitForTimeout(200); const s2 = await st(); await p.keyboard.press('Tab'); await p.waitForTimeout(1700); const s3 = await st(); await p.evaluate(() => document.exitPointerLock()); await p.waitForTimeout(700); const s4 = await st();
   console.log(JSON.stringify([s0, s1, s2, s3, s4])); assert.equal(s0.lock, 'view'); assert(s1.yaw !== s0.yaw, '沒按鍵移動滑鼠也要能轉頭'); assert(!s2.lock && !s2.paused); assert(s4.paused); assert.equal(errs.length, 0, errs.join('\n')); await close(); console.log('mouse OK'); process.exit(0);
 }
 const r = await p.evaluate(([which, a0, a1]) => {
