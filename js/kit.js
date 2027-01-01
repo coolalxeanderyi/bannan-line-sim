@@ -101,9 +101,9 @@ export function makeMaterials() {
 
 export function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 export function fit(g, text, x, y, max, size, weight = 'bold', fam = FONT) { do { g.font = `${weight} ${size}px ${fam}`; size -= 2; } while (g.measureText(text).width > max && size > 8); g.fillText(text, x, y); }
-const BADGE_DARK = ['#f8b61c', '#fedb00', '#cfdb00', '#f08ba0'].includes(LINE_COLOR);
+const BADGE_DARK = ['#f8b61c', '#fedb00', '#cfdb00', '#f08ba0'];
 export function badge(g, code, x, y, s, color = LINE_COLOR) {
-  g.save(); g.fillStyle = color; roundRect(g, x - s / 2, y - s / 2, s, s, s * .2); g.fill(); g.fillStyle = color === LINE_COLOR && BADGE_DARK ? '#1c1c1c' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.save(); g.fillStyle = color; roundRect(g, x - s / 2, y - s / 2, s, s, s * .2); g.fill(); g.fillStyle = BADGE_DARK.includes(color) ? '#1c1c1c' : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `bold ${s * .36}px ${EN}`; g.fillText(code.replace(/\d+/, ''), x, y - s * .2); g.font = `bold ${s * .46}px ${EN}`; g.fillText(code.replace(/\D+/, ''), x, y + s * .22); g.restore();
 }
 export function chips(g, list, x, y, s) { for (const k of list) { const t = TRANSFERS[k]; g.font = `bold ${s}px ${FONT}`; const w = g.measureText(t.zh).width + s; g.fillStyle = t.color; roundRect(g, x, y - s * .75, w, s * 1.5, s * .3); g.fill(); g.fillStyle = DARK_TEXT.has(k) ? '#222' : '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t.zh, x + s / 2, y); x += w + s * .5; } }

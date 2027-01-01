@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/style.css">
 <script>
 // 每條路線各有一份程式實例（js/模組.js?路線代號），走路轉乘時可在同一頁載入另一條線，不必重新整理
-{ const mods = 'audio data details gstation interior kit layout lift main outdoor passage path plan sim surface train world'.split(' '), scopes = {}; for (const l of ['BL', 'R', 'G', 'O', 'O2', 'BR', 'Y', 'R2', 'G2']) { const map = Object.fromEntries(mods.map(m => [`./js/${m}.js`, `./js/${m}.js?${l}`])); for (const m of mods) scopes[`./js/${m}.js?${l}`] = map; }
+{ const mods = 'audio data details exits gstation guide interior kit layout lift main outdoor passage path plan sim surface train world'.split(' '), scopes = {}; for (const l of ['BL', 'R', 'G', 'O', 'O2', 'BR', 'Y', 'R2', 'G2']) { const map = Object.fromEntries(mods.map(m => [`./js/${m}.js`, `./js/${m}.js?${l}`])); for (const m of mods) scopes[`./js/${m}.js?${l}`] = map; }
   const s = document.createElement('script'); s.type = 'importmap'; s.textContent = JSON.stringify({ imports: { three: './vendor/three.module.js' }, scopes }); document.head.append(s); }
 </script>
 </head>

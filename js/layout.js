@@ -4,6 +4,7 @@
 // st：[型式, 月台端, 穿堂端]，B = 樓梯加兩側電扶梯，C = 樓梯加單側電扶梯（板橋站照片），相鄰兩座一上一下，E = 電扶梯，S = 樓梯；pay：閘門位置，null 表示該端沒有出口
 import { STATIONS, PLAT, STATION_HALF, TRACK_X } from './data.js';
 import { plan, outline } from './plan.js';
+import { EXITS } from './exits.js';
 import { findPass, walkTo, acrossTo } from './passage.js';
 export const RUN = 9, LEN = 142, END = 73;
 const Z = f => (.5 - f) * LEN;
@@ -37,8 +38,9 @@ for (const s of STATIONS) {
   }
   L.holes.sort((x, y) => x.a - y.a);
   { const room = d => Math.min(...[...L.stairs.flatMap(k => [k.zf, k.zh]), ...L.holes.flatMap(h => [h.a, h.b]), ...L.gates.map(k => k.z), d * 71].map(z => (z - L.lift) * d).filter(v => v > 0)); L.liftQ = room(1) >= room(-1) ? 1 : -1; } // 電梯門開向較寬敞的一側
-  let side = 1; L.exits = Object.entries(r.ex).map(([no, f]) => { const z = Z(f), end = f < .02 ? 1 : f > .98 ? -1 : 0; return { no, zh: s.raw.nm?.[no] || s.raw.lb?.[r.pay[1] != null && f > r.pay[1] ? 1 : 0] || '', el: r.el.map(String).includes(no), z, end, f }; }).sort((a, b) => a.f - b.f);
-  for (const e of L.exits) if (!e.end) { e.side = side; side *= -1; }
+  const X = EXITS[s.code] || {}, acc = X.acc?.split(' '); let side = 1; L.exits = Object.entries(r.ex).map(([no, f]) => { const z = Z(f), end = f < .02 ? 1 : f > .98 ? -1 : 0; return { no, zh: X.nm?.[no] || s.raw.nm?.[no] || s.raw.lb?.[r.pay[1] != null && f > r.pay[1] ? 1 : 0] || '', el: acc ? acc.includes(no) : r.el.map(String).includes(no), z, end, f }; }).sort((a, b) => a.f - b.f);
+  // 出口在哪一側依官方座標；沒有資料的左右交錯。同側太近就移到另一側
+  for (const e of L.exits) if (!e.end) { const near = d => L.exits.some(q => q !== e && q.side === d && Math.abs(q.z - e.z) < 4); e.side = X.sd?.[e.no] || side; if (near(e.side) && !near(-e.side)) e.side *= -1; side = -e.side; }
   { const F = [{ y: 5.9, k: 'hall', R: [[-9.64, 9.64, -END, END]] }];
     seek(s, { F, E: L.exits.filter(e => !e.end).map(e => ({ f: 0, ax: 'x', sg: e.side, x: e.side * 9.64, z: e.z })), K: L.holes.map(h => ({ lo: -1, hi: 0, x: 0, hw: h.hw, a: h.a, b: h.b })), V: [{ fs: [0], x: 0, z: L.lift }], G: L.gates.map(g => ({ f: 0, z: g.z, x0: -9.7, x1: 9.7, out: g.out })), T: [], edges: () => [-1, 1].map(sg => ({ ax: 'x', p: sg * 9.64, a: -END, b: END, sg })), floors: [0] }); }
   s.exits = { lo: L.exits.filter(e => r.pay[0] != null && e.f < r.pay[0]), hi: L.exits.filter(e => r.pay[1] != null && e.f > r.pay[1]) };

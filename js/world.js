@@ -4,6 +4,7 @@ import { addDetails, moveEscalators, blinkWarn, leafStickers, moveStickers } fro
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
 import { bright, ceilFiller, lamps, wallTex, floorTex } from './surface.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, PX, DOORS_Z, RUBBER, terminal, TRANSFERS, DARK_TEXT } from './data.js';
+import { drawBoard, rel, METRO, passItem } from './guide.js';
 import { GStation } from './gstation.js';
 import { openChunk, portal, makeSky } from './outdoor.js';
 export { PX, DOORS_Z };
@@ -130,9 +131,21 @@ export class Station {
     const plate = sign(2.1, .62, 256, (c, w, h) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, w, h); c.fillStyle = LINE_COLOR; c.fillRect(0, h - 20, w, 20); badge(c, S.code, 56, 66, 78); c.fillStyle = '#16202a'; c.textAlign = 'center'; c.textBaseline = 'middle'; fit(c, S.zh, w / 2 + 40, 52, w - 140, 62); fit(c, S.en, w / 2 + 40, 108, w - 130, 24, 'bold', EN); });
     const ads = POSTERS.map(([a, b, t1, t2]) => sign(2.7, 1.45, 128, (c, w, h) => { const G = c.createLinearGradient(0, 0, w, h); G.addColorStop(0, a); G.addColorStop(1, b); c.fillStyle = G; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(w * (.55 + k * .09), h * (.8 - k * .1), 30 + k * 8, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = `bold 58px ${FONT}`; c.fillText(t1, 22, h * .38); c.font = `28px ${FONT}`; c.fillText(t2, 24, h * .7); }));
     for (const d of [-1, 1]) { let k = d > 0 ? 0 : 2; for (let z = -54; z <= 54; z += 18) { put(new THREE.Mesh(plate.geometry, plate.material), d * (WX - .08), 2.75, z - 4, -d * Math.PI / 2); if (!L.full && L.pat !== 'mural') { const m = ads[k++ % 5]; put(new THREE.Mesh(m.geometry, m.material), d * (WX - .14), 2.65, z + 4.5, -d * Math.PI / 2); } } }
-    // 月台懸吊指標：出口與轉乘
-    const hangs = [-1, 1].map(Q => sign(3, .46, 220, (c, w, h) => { c.fillStyle = '#121517'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.fillStyle = '#ffcf1f'; c.font = `bold 46px ${EN}`; c.fillText('↑', 18, h / 2); c.font = `bold 40px ${FONT}`; c.fillText('出口', 66, 38); c.font = `bold 22px ${EN}`; c.fillText('Exit', 66, 76); let q = 160; for (const e of S.exits[Q > 0 ? 'lo' : 'hi']) if (e.no) { c.fillStyle = '#ffcf1f'; roundRect(c, q, 26, 44, 48, 6); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.no.length > 1 ? 22 : 32}px ${EN}`; c.fillText(e.no, q + 22, 52); c.textAlign = 'left'; q += 50; } q += 12; for (const k of S.transfers) { const t = TRANSFERS[k]; c.fillStyle = t.color; roundRect(c, q, 22, 54, 54, 8); c.fill(); c.fillStyle = DARK_TEXT.has(k) ? '#222' : '#fff'; c.textAlign = 'center'; c.font = `bold ${k.length > 1 ? 22 : 34}px ${EN}`; c.fillText(k, q + 27, 50); c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = `bold 23px ${FONT}`; if (S.transfers.length < 3) c.fillText(t.zh, q + 62, 50, 110); q += S.transfers.length < 3 ? 72 + Math.min(110, c.measureText(t.zh).width) : 62; } if (!S.transfers.length) { c.fillStyle = '#fff'; c.font = `bold 34px ${FONT}`; c.fillText(S.zh.replace(/站$/, '') + '站', q, 38); c.font = `20px ${EN}`; c.fillText(S.en, q, 76); } }));
-    for (const d of [-1, 1]) for (const z of this.hangZ) { const hang = hangs[!S.exits.lo.length ? 0 : !S.exits.hi.length ? 1 : z > 0 ? 1 : 0]; put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z + .02, 0); put(new THREE.Mesh(hang.geometry, hang.material), d * 2.8, FY + 2.7, z - .02, Math.PI); }
+    // 懸吊指標：面向樓梯的一面指樓梯，離開樓梯的一面指前方的目標
+    const Y = S.lay, gx = G => S.exits[G.out < 0 ? 'hi' : 'lo'], gateOf = t => Y.gates.reduce((a, G) => Math.abs(G.z - t.zh) < Math.abs(a.z - t.zh) ? G : a), metro = S.transfers.filter(METRO).map(ln => ({ ln, tight: 1 })), name = [{ code: S.code }, { t: S.zh.replace(/站$/, '') + '站', e: S.en }];
+    const bd = (w, h, items, x, y, z, ry, sc = 1) => { const m = sign(w, h, 220, (c, W, H) => drawBoard(c, W, H, items)); m.scale.setScalar(sc); return put(m, x, y, z, ry); }, frame = (w, h, y, z) => { put(new THREE.Mesh(box(w, h, .034), this.M.frame), 0, y, z, 0); }, ex = G => ({ ex: gx(G) });
+    for (const [i, t] of Y.stairs.entries()) {
+      const z = this.hangZ[i], q = t.q, ahead = Y.stairs.filter(u => u !== t && (u.zf - z) * -q > 4 && u.q === -q).sort((a, b) => (b.zf - a.zf) * q)[0];
+      const A = [{ a: 'u' }, ex(gateOf(t)), ...metro], B = ahead ? [{ a: 'u' }, ex(gateOf(ahead)), ...metro] : name;
+      for (const d of [-1, 1]) { bd(3, .46, A, d * 2.8, FY + 2.7, z - q * .02, q > 0 ? Math.PI : 0); bd(3, .46, B, d * 2.8, FY + 2.7, z + q * .02, q > 0 ? 0 : Math.PI); }
+    }
+    // 穿堂層樓梯口：下樓往月台；上樓後往出口與轉乘通道
+    const to = [1, -1].map(d => terminal(d)).filter(T => T.i !== this.i); this.hallZ = [];
+    for (const t of Y.stairs) {
+      const z = t.zh + t.q * 1.9, q = t.q; if (Y.gates.some(G => Math.abs(G.z - z) < 2.6) || this.hallZ.some(v => Math.abs(v - z) < 2.4) || holeAt(Y, z, .3) || Math.abs(z) > END - 1 || Math.abs(z - Y.lift) < 1.6) continue; this.hallZ.push(z); frame(3.66, .48, CY + 2.55, z); for (const e of [-1.4, 1.4]) put(new THREE.Mesh(box(.03, .32, .03), this.M.dark), e, CY + 2.94, z, 0);
+      const B = Y.gates.map(G => [Math.abs(G.z - z), rel(0, z, 0, q, 0, G.z), G]).sort((a, b) => (a[1] === 'b') - (b[1] === 'b') || a[0] - b[0]).flatMap(([, a, G]) => [{ a }, ex(G)]); if (S.pass && S.to) B.push({ a: rel(0, z, 0, q, S.pass.x, S.pass.z) }, passItem(S.to));
+      bd(3.6, .42, [{ a: 'd' }, { code: S.code }, { t: LINE_ZH + '月台', e: 'Platforms' }, ...to.map(T => ({ t: '往 ' + T.zh, e: 'To ' + T.en }))], 0, CY + 2.55, z + q * .022, q > 0 ? 0 : Math.PI); bd(3.6, .42, B, 0, CY + 2.55, z - q * .022, q > 0 ? Math.PI : 0);
+    }
     for (const d of [-1, 1]) {
       // 列車到站顯示器
       const p = canvasTex(512, 288, () => {}), mat = own(new THREE.MeshBasicMaterial({ map: p, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -36 })), geo = new THREE.PlaneGeometry(1.15, .65);
@@ -140,9 +153,10 @@ export class Station {
       this.setPids(d, null);
     }
     // 穿堂層指標與路線圖
-    const c1 = sign(5, .6, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); badge(c, S.code, 70, h / 2, 96); c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; fit(c, S.zh.replace(/站$/, '') + '站', 140, 44, 300, 50); fit(c, S.en, 140, 92, 330, 26, 'normal', EN); c.font = `bold 40px ${FONT}`; c.fillText(LINE_ZH + '月台 ↓', 520, 44, 460); c.font = `24px ${EN}`; c.fillText(LINE.en + ' Platforms', 520, 92, 460); });
-    const Y = S.lay; let f = true; for (const G of Y.gates) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI); f = false; }
-    if (S.transfers.length) { const t = sign(5, .4, 200, (c, w, h) => { c.fillStyle = '#1b2126'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.textBaseline = 'middle'; c.fillText('轉乘', 20, h / 2); chips(c, S.transfers, 110, h / 2, 34); }); Y.gates.forEach((G, k) => put(k ? new THREE.Mesh(t.geometry, t.material) : t, 0, CY + 1.95, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI)); for (const r of [0, Math.PI]) { const u = new THREE.Mesh(t.geometry, t.material); u.scale.setScalar(.6); put(u, 2.8, FY + 2.28, this.hangZ[0] + (r ? -.02 : .02), r); } }
+    const c1 = sign(5, .6, 200, (c, w, h) => drawBoard(c, w, h, [{ code: S.code }, { t: S.zh.replace(/站$/, '') + '站', e: S.en }, { a: 'u' }, { t: LINE_ZH + '月台', e: LINE.en + ' Platforms' }]));
+    let f = true; for (const G of Y.gates) { put(f ? c1 : new THREE.Mesh(c1.geometry, c1.material), 0, CY + 2.5, G.z + G.out * 1.03, G.out > 0 ? 0 : Math.PI); f = false; }
+    // 閘門下排：進站方向列可轉乘的捷運線，出站方向列站外的其他路網
+    const outer = S.transfers.filter(k => !METRO(k)); if (S.transfers.length) for (const G of Y.gates) frame(5.06, .4, CY + 1.99, G.z + G.out); for (const G of Y.gates) for (const [L0, s] of [[metro.map(m => m.ln), 1], [outer, -1]]) if (L0.length) bd(5, .36, [{ t: '轉乘', e: 'Transfer' }, ...L0.map(ln => ({ ln, nm: 1 }))], 0, CY + 1.99, G.z + G.out * (1 + s * .022), G.out * s > 0 ? 0 : Math.PI);
   }
   setPids(d, sec, note, to) {
     const key = sec == null ? note || '-' : sec > 60 ? Math.ceil(sec / 60) + '分' : sec > 20 ? '1分' : '進站中'; if (this['p' + d] === key + to) return; this['p' + d] = key + to;

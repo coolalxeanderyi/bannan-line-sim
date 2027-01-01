@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Lift } from './lift.js';
 import { box, own, canvasTex, fit, badge, roundRect, FONT, EN, Batch } from './kit.js';
+import { drawBoard } from './guide.js';
 import { STATIONS, TRACK_X, STATION_HALF as SH, FLOOR_Y as FY, LINE_COLOR, LINE_TEXT, LINE_ZH, LINE, TRANSFERS } from './data.js';
 
 import { END, RUN, HW, OPEN, clearP, clearC, holeAt } from './layout.js';
@@ -74,7 +75,7 @@ export const edgeGeo = (() => { const b = [box(.92, .012, .035), box(.035, .012,
 
 // b：一般構造，p：會投影的設備
 export const routeDecal = () => decal('route', 1.28, 1.58, 330, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = LINE_COLOR; c.fillRect(0, 0, w, 52); c.fillStyle = LINE_TEXT; c.textBaseline = 'middle'; fit(c, LINE_ZH + ' ' + LINE.en, 14, 27, w - 28, 23); const n = STATIONS.length, d = Math.min(46, 428 / Math.max(1, n - 1)); c.fillStyle = LINE_COLOR; c.fillRect(56, 72, 7, d * (n - 1)); STATIONS.forEach((s, i) => { const y = 72 + i * d, z = Math.min(1, d / 19); c.fillStyle = '#fff'; c.strokeStyle = '#123'; c.lineWidth = 2.5; c.beginPath(); c.arc(59.5, y, 6 * z, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#123'; c.font = `10px ${EN}`; c.fillText(s.code, 14, y); fit(c, s.zh, 78, y, 84, 13 * z + 1); fit(c, s.en, 168, y, 170, 10, 'normal', EN); s.transfers.forEach((k, j) => { c.fillStyle = TRANSFERS[k].color; c.fillRect(w - 78 + j * 17, y - 5, 14, 10); }); }); });
-export const exitDecal = (code, e) => decal(`ex${code}${e.no}`, 2.7, .5, 200, (c, w, h) => { c.fillStyle = '#15191c'; c.fillRect(0, 0, w, h); c.fillStyle = '#f5c51d'; roundRect(c, 10, 10, 80, 80, 8); c.fill(); c.fillStyle = '#111'; center(c); c.font = `bold ${e.no.length > 1 ? 36 : 54}px ${EN}`; c.fillText(e.no, 50, 53); c.fillStyle = '#f5c51d'; c.textAlign = 'left'; fit(c, e.zh || '出口', 108, 36, w - 180, 38); c.font = `20px ${EN}`; c.fillText('Exit ' + e.no, 108, 76); if (e.el) { c.fillStyle = '#1787c9'; roundRect(c, w - 62, 24, 50, 50, 6); c.fill(); c.fillStyle = '#fff'; center(c); c.font = `bold 17px ${FONT}`; c.fillText('電梯', w - 37, 50); } }, { glow: 1 });
+export const exitDecal = (code, e) => decal(`ex${code}${e.no}`, 2.7, .5, 200, (c, w, h) => { c.fillStyle = '#15191c'; c.fillRect(0, 0, w, h); const X = e.no ? 108 : 20; c.textBaseline = 'middle'; if (e.no) { c.fillStyle = '#f5c51d'; roundRect(c, 10, 10, 80, 80, 8); c.fill(); c.fillStyle = '#111'; center(c); c.font = `bold ${e.no.length > 1 ? 36 : 54}px ${EN}`; c.fillText(e.no, 50, 53); } c.fillStyle = '#f5c51d'; c.textAlign = 'left'; fit(c, (e.no ? '' : '出口　') + (e.zh || (e.no ? '出口' : '')), X, 36, w - X - 72, 38); c.font = `20px ${EN}`; c.fillText('Exit ' + e.no, X, 76); if (e.el) { c.fillStyle = '#1787c9'; roundRect(c, w - 62, 24, 50, 50, 6); c.fill(); c.fillStyle = '#fff'; center(c); c.font = `bold 17px ${FONT}`; c.fillText('電梯', w - 37, 50); } }, { glow: 1 });
 export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
   const M = st.M, S = st.S, L = S.look, run = RUN, Y = S.lay, rise = CY - FY, full = L.full, lists = {}, put = (k, ...a) => (lists[k] ??= []).push(a);
   st.blocks = []; // [樓層, x0, x1, z0, z1]
@@ -187,7 +188,7 @@ export function addDetails(st, b, p, g, { inner, floor, ceil, colM, theme }) {
     wallAt(1.5, (d, c, r) => { maps.push([d * 9.58, CY + 1.6, c - .72, r]); routes.push([d * 9.58, CY + 1.6, c + .72, r]); }, z - out * 4.5, -1);
     wallAt(.7, (d, c) => { for (const [e, m] of [[-.28, M.steel], [.28, M.green2]]) { p.cyl(m, .22, .8, d * 9.2, CY + .4, c + e, 0, 0, 0, 20); b.cyl(M.frame, .15, .02, d * 9.2, CY + .81, c + e, 0, 0, 0, 18); } }, z + out * 4, 1);
     wallAt(.4, (d, c, r) => put('noFood', d * 9.6, CY + 1.6, c, r), z + out * 3, 1);
-    const ex = S.exits[out > 0 ? 'lo' : 'hi'], dirS = decal(`dir${S.code}${out}`, 5, .62, 190, (c, w, h) => { c.fillStyle = '#15191c'; c.fillRect(0, 0, w, h); c.fillStyle = '#f5c51d'; c.textBaseline = 'middle'; c.font = `bold 50px ${EN}`; c.fillText('↑', 14, h / 2); let x = 66; const cw = (w - 76) / ex.length; for (const e of ex) { c.fillStyle = '#f5c51d'; roundRect(c, x, 26, 62, 62, 7); c.fill(); c.fillStyle = '#111'; c.textAlign = 'center'; c.font = `bold ${e.no.length > 1 ? 28 : 42}px ${EN}`; c.fillText(e.no, x + 31, 59); c.textAlign = 'left'; c.fillStyle = '#f5c51d'; fit(c, e.zh || '出口', x + 72, 44, cw - 84, 30); c.font = `16px ${EN}`; c.fillText('Exit ' + e.no, x + 72, 78); x += cw; } }, { glow: 1 });
+    const dirS = decal(`dir${S.code}${out}`, 5, .62, 190, (c, w, h) => drawBoard(c, w, h, [{ a: 'u' }, { ex: S.exits[out > 0 ? 'lo' : 'hi'], nm: 1 }]), { glow: 1 });
     place(g, dirS, [[0, CY + 2.5, z + out * .965, out > 0 ? Math.PI : 0]]);
     b.box(M.frame, 5.06, .66, .04, 0, CY + 2.5, z + out); for (const e of [-2, 2]) b.cyl(M.dark, .016, .35, e, CY + 2.95, z + out, 0, 0, 0, 6);
   }

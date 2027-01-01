@@ -2,6 +2,7 @@
 // 型式：E 島式月台＋下方大廳、I 島式月台＋上方大廳、K 上下疊式島式（與他線同月台轉乘）、SK 上下疊式單側月台、
 //       SO 側式月台＋天橋、SD 側式月台＋下方大廳、SU 地下側式月台＋上方大廳。U 為地下島式兩層，見 layout.js。
 // 剖面圖沒有橫向尺寸，走道寬度與樓高為推定。
+import { EXITS } from './exits.js';
 import { PLAT as PL, EDGE, PX, TRACK_X, OPEN_X, CARS, CAR_LEN } from './data.js';
 
 export const LANES = { // k：1 上行、-1 下行、0 樓梯
@@ -45,12 +46,13 @@ export function plan(S) {
   const dirOf = (ft, fb, up = 1) => Math.abs(ft - fb) > .02 ? Math.sign(Z(ft) - Z(fb)) : (Z(ft) >= 0 ? 1 : -1) * up;
   const names = R.ex || [];
   // 出口：分配到非付費區的牆面，v：1 往上、-1 往下、0 平面
+  const XI = EXITS[S.code] || {}, acc = XI.acc?.split(' ');
   const exits = (f, [x0, x1, z0, z1], list, v, label, endSg) => {
     const slot = [], ze = endSg > 0 ? z1 : z0, D = z1 - z0, n = Math.max(1, Math.floor((D - .6) / 3.8)), w = x1 - x0, m = Math.max(1, Math.floor((w - .8) / 4));
     for (let i = 0; i < n; i++) { const z = ze - endSg * (2.3 + i * 3.8); slot.push(['x', 1, z], ['x', -1, z]); }
     for (let i = 0; i < m; i++) slot.push(['z', endSg, (x0 + x1) / 2 + (i - (m - 1) / 2) * 4]);
     const L = list.length ? list : [''], use = L.length <= 2 && m >= 1 ? [slot[slot.length - m], slot[0], slot[1]] : slot;
-    L.slice(0, use.length).forEach((no, i) => { const [ax, sg, t] = use[i]; P.E.push({ f, no, zh: R.nm?.[no] || label, ax, sg, x: ax === 'x' ? (sg > 0 ? x1 : x0) : t, z: ax === 'x' ? t : ze, v, el: i === 0 }); });
+    const free = [...use]; L.slice(0, use.length).forEach((no, i) => { const sd = list.length > 1 && XI.sd?.[no], j = Math.max(0, free.findIndex(u => !sd || (u[0] === 'x' && u[1] === sd) || (u[0] === 'z' && x1 - x0 > 9 && free.length < 2))), [ax, sg, t] = free.splice(j, 1)[0]; P.E.push({ f, no, zh: XI.nm?.[no] || R.nm?.[no] || label, ax, sg, x: ax === 'x' ? (sg > 0 ? x1 : x0) : t, z: ax === 'x' ? t : ze, v, el: acc ? acc.includes(no || '0') : i === 0 }); });
   };
   const gate = (f, z, x0, x1, out) => P.G.push({ f, z, x0, x1, out });
   // 大廳兩端的閘門與出口：le、he 為低、高站號端的出口

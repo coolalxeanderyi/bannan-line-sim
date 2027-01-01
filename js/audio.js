@@ -65,6 +65,7 @@ const PSA = {
   psa_10: ['您好，有感冒症狀或身體不適的旅客，請戴口罩。', 'Please wear a surgical mask if you have a cold.'],
   bike: ['您好，淡水站不開放自行車進出，攜帶自行車的旅客，請在紅樹林站下車出站，謝謝。', 'Attention please. Cyclists are not allowed to enter or exit Tamsui station. Passengers with bicycles should exit by Hongshulin station. Thank you.'],
 };
+const TURN = new Set(['R05', 'R22', 'G08', 'BL05', 'BL21']); // 區間車端點
 export class Announcer {
   constructor(sfx, onCaption) { Object.assign(this, { sfx, onCaption, files: {}, sfxNames: {}, queue: [], busy: false, vol: 1 }); }
   async load() { try { const r = await fetch('audio/manifest.json'); if (r.ok) { const j = await r.json(); this.files = j.files || {}; this.sfxNames = j.sfx || {}; this.gain = j.gain || {}; } } catch { /* 沒有清單就不播廣播 */ } }
@@ -91,9 +92,9 @@ export class Announcer {
     const n = c.createGain(); n.gain.value = g * k; c.createMediaElementSource(a).connect(n).connect(this.bus); return a.amp = { set: k => n.gain.setTargetAtTime(g * k, c.currentTime, .08) };
   }
   volume(v) { this.vol = v; if (this.bus) this.bus.gain.value = v; else this.el?.amp?.set(1); }
-  // 月台列車進站音樂：melody_<站碼> 優先，否則 melody_<路線>。高架、平面站與端點站不播（2015 年啟用時的規則），除非指定站碼
+  // 月台列車進站音樂：melody_<站碼> 優先，否則 melody_<路線>。平行轉乘站、高架、平面站與端點站（含大安等區間車折返站）不播，除非指定站碼
   melody(i) {
-    const s = STATIONS[i], f = this.files['melody_' + s.code] || (s.plan?.env === 'T' && i > 0 && i < STATIONS.length - 1 && this.files['melody_' + LID]); if (!f || (this.mel && !this.mel.paused)) return;
+    const s = STATIONS[i], f = this.files['melody_' + s.code] || (s.plan?.env === 'T' && s.ty !== 'K' && !TURN.has(s.code) && i > 0 && i < STATIONS.length - 1 && this.files['melody_' + LID]); if (!f || (this.mel && !this.mel.paused)) return;
     this.mel = new Audio('audio/' + f); this.wire(this.mel, f, .7); this.mel.play().catch(() => {});
   }
   // 電扶梯旁的安全提醒：走近才聽得到，播完一輪停 25 秒；i 為車站、k 為 0–1，其他廣播播放時靜音
